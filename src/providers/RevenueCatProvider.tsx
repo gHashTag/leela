@@ -18,7 +18,7 @@ const APIKeys = {
 }
 
 interface RevenueCatProps {
-  purchasePackage?: (pack: PurchasesPackage) => Promise<void>
+  purchasePackage?: (pack: PurchasesPackage) => Promise<boolean>
   restorePermissions?: () => Promise<CustomerInfo>
   user: UserState
   packages: PurchasesPackage[]
@@ -36,7 +36,7 @@ export interface UserState {
 }
 
 const RevenueCatContext = createContext<RevenueCatProps>({
-  purchasePackage: async () => {},
+  purchasePackage: async () => false,
   restorePermissions: async () => ({}) as CustomerInfo,
   user: { pro: false },
   packages: [],
@@ -151,15 +151,26 @@ export const RevenueCatProvider = ({ children }: any) => {
   }
 
   // Purchase a package
-  const purchasePackage = async (pack: PurchasesPackage) => {
-    if (!RU_STORE) {
-      try {
-        await Purchases.purchasePackage(pack)
-      } catch (e: any) {
-        if (!e.userCancelled) {
-          captureException(e, 'userCancelled')
-        }
-      }
+  //
+  // This used to swallow every failure: a rejected purchase was reported to
+  // Sentry and the promise resolved anyway, so SubscriptionScreen's own
+  // `catch` was dead code — and its `goBack()` ran after a purchase that had
+  // not happened, closing the paywall over a silent failure. The player saw a
+  // tap do nothing. The answer is now `true` when the purchase landed and
+  // `false` when it was cancelled — the one outcome that is not a failure —
+  // and any other rejection is reported here and rethrown, so the screen can
+  // speak and stay open.
+  const purchasePackage = async (pack: PurchasesPackage): Promise<boolean> => {
+    if (RU_STORE) {
+      throw new Error('Purchases are not available in this storefront')
+    }
+    try {
+      await Purchases.purchasePackage(pack)
+      return true
+    } catch (e: any) {
+      if (e?.userCancelled) return false
+      captureException(e, 'purchasePackage')
+      throw e
     }
   }
 

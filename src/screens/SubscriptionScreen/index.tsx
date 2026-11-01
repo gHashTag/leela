@@ -102,13 +102,17 @@ const SubscriptionScreen: React.FC = () => {
   const handlePurchase = async () => {
     if (purchasePackage && selectedPackage) {
       try {
-        await purchasePackage(selectedPackage)
-        goBack()
+        // `false` is a cancellation, not a success: the paywall stays open.
+        // This used to close after any resolved promise, including the
+        // provider's swallowed failures — a tap that did nothing and a screen
+        // that vanished as though the purchase had landed.
+        const bought = await purchasePackage(selectedPackage)
+        if (bought) goBack()
       } catch (error) {
         captureException(error, 'handlePurchase')
         Alert.alert(
           'Error',
-          `There was an error processing your purchase. ${error}}`
+          `There was an error processing your purchase. ${String(error)}`
         )
       }
     }
