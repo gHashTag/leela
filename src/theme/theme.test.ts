@@ -1,4 +1,4 @@
-import { readFileSync } from 'fs'
+import { existsSync, readFileSync } from 'fs'
 import { join } from 'path'
 
 import { RADIUS, SPACE, TOUCH, TYPE, paletteFor } from './index'
@@ -116,21 +116,19 @@ describe('the same values as the board', () => {
   it('does not drift from the page it sits beside', () => {
     // Two surfaces of one game. The board's stylesheet is the source; these are
     // copies, and a copy that is only checked by eye stops being one.
-    const css = readFileSync(
-      join(
-        __dirname,
-        '..',
-        '..',
-        '..',
-        '..',
-        'leela',
-        'apps',
-        'webgl',
-        'src',
-        'style.css'
-      ),
-      'utf8'
-    )
+    //
+    // The sibling `leela` checkout is found by walking up from here rather
+    // than counted in `..`s: the checkout moved on this machine and the old
+    // count read `/Users/leela/apps/webgl/src`, which exists on no disk.
+    let dir = __dirname
+    let board: string | null = null
+    for (let up = 0; up < 6 && board === null; up += 1) {
+      const candidate = join(dir, 'leela', 'apps', 'webgl', 'src')
+      if (existsSync(join(candidate, 'style.css'))) board = candidate
+      dir = join(dir, '..')
+    }
+    if (board === null) throw new Error('no sibling `leela` checkout with apps/webgl found')
+    const css = readFileSync(join(board, 'style.css'), 'utf8')
     const light = paletteFor(false)
     const dark = paletteFor(true)
 

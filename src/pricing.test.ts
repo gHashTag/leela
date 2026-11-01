@@ -1,4 +1,4 @@
-import { readFileSync } from 'fs'
+import { existsSync, readFileSync, readdirSync } from 'fs'
 import { join } from 'path'
 
 import { FREE_THROWS } from './pricing'
@@ -39,7 +39,21 @@ describe('the free allowance', () => {
     // remembered: a constant copied by hand is a constant that drifts, which is
     // exactly how the app came to promise two of something the game counted
     // three of.
-    const board = join(__dirname, '..', '..', '..', 'leela', 'apps', 'webgl', 'src')
+    // The board lives in the sibling `leela` checkout. The checkout has moved
+    // on this machine more than once, so the sibling is *found* by walking up
+    // from here rather than counted in `..`s — a count that breaks every time
+    // the repository changes depth, which is exactly how this test came to
+    // read `/Users/leela/apps/webgl/src` and fail on a machine whose checkout
+    // was at `/Users/playra/leela-vedic`.
+    const board = ((): string => {
+      let dir = __dirname
+      for (let up = 0; up < 6; up += 1) {
+        const candidate = join(dir, 'leela', 'apps', 'webgl', 'src')
+        if (existsSync(join(candidate, 'toll.ts'))) return candidate
+        dir = join(dir, '..')
+      }
+      throw new Error('no sibling `leela` checkout with apps/webgl found')
+    })()
     const toll = readFileSync(join(board, 'toll.ts'), 'utf8')
     const literal = toll.match(/FREE_THROWS\s*=\s*(\d+)/)
     if (literal !== null) {
@@ -47,15 +61,19 @@ describe('the free allowance', () => {
       return
     }
     // `toll.ts` now aliases the count rather than declaring it: follow the
-    // alias to `@leela/content`, the one place it may legitimately move to
-    // without this test losing the ability to say what "the board" means.
+    // alias across the monorepo's packages. It has moved before — `@leela/
+    // content`'s `access.ts` held it, then `@leela/journal`'s `index.ts` did —
+    // so the search walks every package rather than naming one, and the next
+    // move is a move of the board's own, not a failure of this file.
     const aliased = toll.match(/FREE_THROWS\s*=\s*(\w+)/)
     expect(aliased).not.toBeNull()
-    const content = readFileSync(
-      join(board, '..', '..', '..', 'packages', 'content', 'src', 'access.ts'),
-      'utf8'
-    )
-    const declared = content.match(new RegExp(`${aliased?.[1]}\\s*=\\s*(\\d+)`))
+    const packages = join(board, '..', '..', '..', 'packages')
+    const declared = readdirSync(packages)
+      .map((name) => join(packages, name, 'src', 'index.ts'))
+      .filter((file) => existsSync(file))
+      .map((file) => readFileSync(file, 'utf8'))
+      .map((text) => text.match(new RegExp(`${aliased?.[1]}\\s*=\\s*(\\d+)`)))
+      .find((match) => match !== null)
     expect(declared).not.toBeNull()
     expect(Number(declared?.[1])).toBe(FREE_THROWS)
   })
