@@ -143,4 +143,52 @@ platform :ios do
       changelog: ENV["CHANGELOG"] || "Board bundled in the app, guide answers on device, three free moves."
     )
   end
+
+  desc "Attach the newest TestFlight build to a new store version and submit for review"
+  lane :release do
+    api_key = app_store_connect_api_key(
+      key_id: ENV.fetch("ASC_KEY_ID"),
+      issuer_id: ENV.fetch("ASC_ISSUER_ID"),
+      key_filepath: File.expand_path(
+        "~/.appstoreconnect/private_keys/AuthKey_#{ENV.fetch('ASC_KEY_ID')}.p8"
+      ),
+      in_house: false
+    )
+
+    # The version and the build are asked of the machine, not remembered here:
+    # MARKETING_VERSION in the Xcode project is what the archive was built
+    # with, and the newest processed build is the one beta just shipped.
+    version = get_version_number(
+      xcodeproj: "ios/leela.xcodeproj",
+      target: "leela"
+    )
+    build = latest_testflight_build_number(
+      api_key: api_key,
+      app_identifier: "xyz.ghashtag.dharma",
+      initial_build_number: 0
+    )
+
+    # Metadata and screenshots are skipped: the store listing already carries
+    # what 7.1 shipped with, and this release changes none of it. Only what
+    # the review genuinely needs is sent — a version entry, the build attached
+    # to it, and the submission itself.
+    upload_to_app_store(
+      api_key: api_key,
+      app_identifier: "xyz.ghashtag.dharma",
+      app_version: version,
+      build_number: build.to_s,
+      skip_metadata: true,
+      skip_screenshots: true,
+      submit_for_review: true,
+      # Precheck cannot read in-app purchases through the API key; this
+      # release changes none, so the check is excluded rather than the
+      # submission blocked by it.
+      precheck_include_in_app_purchases: false,
+      automatic_release: true,
+      submission_information: {
+        add_id_info_uses_idfa: false,
+        export_compliance_uses_encryption: false
+      }
+    )
+  end
 end
