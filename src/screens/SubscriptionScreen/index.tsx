@@ -6,8 +6,11 @@ import {
   ScrollView,
   StyleSheet,
   TouchableOpacity,
+  useWindowDimensions,
   View
 } from 'react-native'
+import { useSafeAreaInsets } from 'react-native-safe-area-context'
+import { paywallLayout, type PaywallLayout } from './layout'
 import {
   captureException,
   goBack,
@@ -164,8 +167,26 @@ const SubscriptionScreen: React.FC = () => {
   const palette = paletteFor(dark)
   const styles = React.useMemo(() => stylesFor(palette), [palette])
 
+  /*
+   * The page as a function of the window, not of one device.
+   *
+   * Every number that depended on the rectangle — the column's width, the
+   * photograph's height — is asked of the window each time it changes, so
+   * rotation, split-screen and the jump from a 320-point Android to a 13-inch
+   * iPad all reflow the same page. The photograph is the only style that
+   * depends on it, so it is built here rather than memoised with the palette.
+   */
+  const { width, height } = useWindowDimensions()
+  const layout = paywallLayout({ width, height })
+  const poster = stylesFor(palette, layout).poster
+  // Safe area, not a constant: on a Dynamic Island device the constant put the
+  // only way off this screen under the camera.
+  const insets = useSafeAreaInsets()
+  const closeTop = Math.max(insets.top, SPACE.xl)
+
   return (
     <View style={styles.root}>
+      {/*
       {/*
         Scrolling, because this screen no longer fits.
         It was a centred column on a fixed height: with the promises now printed
@@ -174,7 +195,12 @@ const SubscriptionScreen: React.FC = () => {
         and what left first was the price and the way to restore a purchase.
       */}
       <ScrollView
-        contentContainerStyle={styles.container}
+        contentContainerStyle={[
+          styles.container,
+          // The column, capped: a phone still fills its screen, a tablet reads
+          // as a column centred on the page rather than a banner edge to edge.
+          { width: '100%', alignSelf: 'center', maxWidth: layout.contentWidth }
+        ]}
         showsVerticalScrollIndicator={false}
       >
         {/*
@@ -186,7 +212,7 @@ const SubscriptionScreen: React.FC = () => {
           header. Full-bleed inside a padded container by cancelling that
           padding, so the image still runs edge to edge.
         */}
-        <ImageBackground style={styles.poster} source={Ganesha} />
+        <ImageBackground style={[styles.poster, poster]} source={Ganesha} />
         <Text
           h="h4"
           textStyle={styles.test}
@@ -377,7 +403,7 @@ const SubscriptionScreen: React.FC = () => {
         onPress={onPress}
         accessibilityRole="button"
         accessibilityLabel={t('subscriptionHelper.close') || 'Close'}
-        style={styles.iconStyle}
+        style={[styles.iconStyle, { top: closeTop }]}
       >
         <Emoji name=":heavy_multiplication_x:" style={styles.leftIconStyle} />
       </Pressable>
@@ -386,14 +412,18 @@ const SubscriptionScreen: React.FC = () => {
 }
 
 /**
- * The sheet, as a function of the palette.
+ * The sheet, as a function of the palette and the window.
  *
  * `StyleSheet.create` at module scope cannot see a scheme that changes while
  * the app runs; a screen built that way keeps yesterday's colours until it is
  * remounted. Memoised by the caller, so the objects are still created once per
  * scheme rather than once per render.
+ *
+ * The **poster** is excluded from the sheet: its height is a function of the
+ * window (`paywallLayout`), and it is handed back separately so the caller can
+ * reflow it on rotation without rebuilding every other style.
  */
-const stylesFor = (palette: Palette) =>
+const stylesFor = (palette: Palette, layout?: PaywallLayout) =>
   StyleSheet.create({
     root: {
       flex: 1,
@@ -416,10 +446,14 @@ const stylesFor = (palette: Palette) =>
     },
     // `flex: 1` and a percentage height fought each other: flex grew the poster
     // to half the screen while the height asked for something else, and the copy
-    // below was pulled up on top of it. A fixed share, no flex.
+    // below was pulled up on top of it. A fixed share, no flex. The height now
+    // arrives from `paywallLayout` — returned separately below when a layout
+    // was handed in.
     poster: {
       width: '100%',
-      height: vs(220),
+      ...(layout
+        ? { height: layout.posterHeight }
+        : { height: vs(220) }),
       // Cancels the container's own padding, so the photograph still bleeds to
       // the edges now that it sits inside it.
       marginHorizontal: -SPACE.md,
