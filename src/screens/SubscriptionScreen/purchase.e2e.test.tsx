@@ -310,6 +310,39 @@ describe('the order', () => {
     await waitFor(() => expect(button.props.disabled).toBe(false))
   })
 
+  it('survives leaving the screen while a purchase is in flight', async () => {
+    // A purchase that hangs forever - Apple's sheet abandoned mid-air. The
+    // player leaves the paywall; nothing may crash on the way out, and the
+    // next paywall they open must start with the button armed, not frozen
+    // by the abandoned purchase.
+    let release: (value?: unknown) => void = () => {}
+    ;(Purchases.purchasePackage as jest.Mock).mockImplementationOnce(
+      () => new Promise((resolve) => { release = resolve })
+    )
+    const first = renderPaywall()
+    await waitFor(() => expect(buyButton(first)).toBeTruthy())
+    await press(buyButton(first)!)
+    await waitFor(() => expect(buyButton(first)!.props.disabled).toBe(true))
+
+    let unmountError: unknown = null
+    try {
+      first.unmount()
+    } catch (e) {
+      unmountError = e
+    }
+    expect(unmountError).toBeNull()
+
+    // Settle the abandoned purchase safely: nothing is listening anymore.
+    await act(async () => {
+      release({})
+    })
+
+    // A fresh paywall starts armed - no frozen state carried across mounts.
+    const second = renderPaywall()
+    await waitFor(() => expect(buyButton(second)).toBeTruthy())
+    expect(buyButton(second)!.props.disabled).toBe(false)
+  })
+
   it('never reports a cancellation to Sentry', async () => {
     const screen = renderPaywall()
     await waitFor(() => expect(buyButton(screen)).toBeTruthy())
