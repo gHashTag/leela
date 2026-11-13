@@ -117,6 +117,21 @@ export const RevenueCatProvider = ({ children }: any) => {
           updateCustomerInformation(info)
         })
 
+        // Quietly sync purchases the device already paid for. This is not
+        // the player-facing restore - which stays behind the explicit
+        // "Bought already?" button, because restore can raise Apple's
+        // sign-in sheet - it is the silent reconciliation RevenueCat
+        // recommends at startup, so a reinstall finds its entitlement
+        // before the paywall asks for money.
+        try {
+          await Purchases.syncPurchases()
+        } catch (e: any) {
+          // A failed silent sync must not block the app: the entitlement
+          // still arrives through the customer-info listener or a later
+          // sync. Reported, not thrown.
+          captureException(e, 'syncPurchases')
+        }
+
         // Load all offerings and the user object with entitlements
         await loadOfferings()
       } else {

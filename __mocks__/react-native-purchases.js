@@ -11,6 +11,7 @@ export default {
   restorePurchases: jest.fn().mockResolvedValue({
     customerInfo: { entitlements: { all: {} } }
   }),
+  syncPurchases: jest.fn().mockResolvedValue(undefined),
   getCustomerInfo: jest.fn().mockResolvedValue({
     entitlements: { all: {} }
   }),

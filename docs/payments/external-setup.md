@@ -7,6 +7,23 @@ against `ios/storekit/leela.storekit` by `src/payments/productIds.test.ts`.
 Type them exactly; ASC freezes a product ID when it is saved, and a typo
 there is the most expensive mistake on this list.
 
+## Copy for the operator
+
+```text
+ASC subscription group name: Leela Pro
+ASC monthly product ID:      xyz.ghashtag.dharma.pro.monthly
+ASC yearly product ID:       xyz.ghashtag.dharma.pro.yearly
+RevenueCat entitlement:      pro plan
+RevenueCat offering:         default
+RevenueCat package IDs:      monthly, annual
+```
+
+**Do not create products by hand in RevenueCat before the ASC products
+exist.** Use RevenueCat's **Import Products** — it reads the ASC products
+by their exact IDs and guarantees the 1:1 mapping this setup depends on.
+A product ID typed differently in either system surfaces as an empty
+paywall in production.
+
 ## Immutable identifiers
 
 | What | Value |

@@ -99,6 +99,7 @@ beforeEach(() => {
   ;(Purchases.getCustomerInfo as jest.Mock).mockResolvedValue(proCustomer.customerInfo)
   ;(Purchases.purchasePackage as jest.Mock).mockReset()
   ;(Purchases.purchasePackage as jest.Mock).mockResolvedValue({})
+  ;(Purchases.syncPurchases as jest.Mock).mockClear()
   ;(Purchases.configure as jest.Mock).mockClear()
   ;(goBack as jest.Mock).mockClear()
   ;(captureException as jest.Mock).mockClear()
@@ -355,5 +356,61 @@ describe('the order', () => {
     expect(Alert.alert).not.toHaveBeenCalled()
     expect(captureException).not.toHaveBeenCalled()
     expect(goBack).not.toHaveBeenCalled()
+  })
+})
+
+describe('the silent sync at startup', () => {
+  it('reconciles purchases once at init, without any player-facing trace', async () => {
+    // Mounting the paywall starts the provider; the silent reconciliation
+    // runs exactly once, asks nothing, shows nothing, and is not the
+    // player's restore.
+    const screen = renderPaywall()
+    await waitFor(() =>
+      expect((Purchases.syncPurchases as jest.Mock).mock.calls.length).toBe(1)
+    )
+    expect(Alert.alert).not.toHaveBeenCalled()
+    expect(captureException).not.toHaveBeenCalled()
+    expect(screen.toJSON()).not.toBeNull()
+  })
+
+  it('reports a failed sync without blocking the app', async () => {
+    ;(Purchases.syncPurchases as jest.Mock).mockRejectedValueOnce(
+      new Error('network down')
+    )
+    const screen = renderPaywall()
+    await waitFor(() =>
+      expect((Purchases.syncPurchases as jest.Mock).mock.calls.length).toBe(1)
+    )
+    expect(captureException).toHaveBeenCalledTimes(1)
+    // The paywall still renders: a failed quiet sync is a report, not a wall.
+    expect(screen.toJSON()).not.toBeNull()
+  })
+})
+
+describe('an offering that exists but carries no packages', () => {
+  it('is the same observable recovery, not an empty list', async () => {
+    ;(Purchases.getOfferings as jest.Mock).mockResolvedValue({
+      current: { availablePackages: [] },
+      all: {}
+    })
+    const screen = renderPaywall()
+    await waitFor(() => {
+      const retry = screen.UNSAFE_queryAllByProps({
+        accessibilityLabel: 'Try again'
+      })
+      expect(retry.length).toBeGreaterThan(0)
+      const plans = screen.UNSAFE_queryAllByProps({
+        accessibilityRole: 'radio'
+      })
+      expect(plans.length).toBe(0)
+    })
+    // And the retry asks the store again.
+    const calls = (Purchases.getOfferings as jest.Mock).mock.calls.length
+    await act(async () => {
+      screen.UNSAFE_queryAllByProps({ accessibilityLabel: 'Try again' })[0].props.onPress()
+    })
+    await waitFor(() =>
+      expect((Purchases.getOfferings as jest.Mock).mock.calls.length).toBeGreaterThan(calls)
+    )
   })
 })
