@@ -1,0 +1,547 @@
+{
+ "version": 1,
+ "rulesetVersion": "lila_v1",
+ "oracle": "countsAsReport(text, rules) — packages/engine/src/turn.ts",
+ "scenarios": [
+  {
+   "id": "0001-report-classic-empty",
+   "kind": "report",
+   "variant": "classic",
+   "minReportChars": 0,
+   "text": "",
+   "engineVerdict": false,
+   "engineVerdictRepeat": false
+  },
+  {
+   "id": "0002-report-classic-single-char",
+   "kind": "report",
+   "variant": "classic",
+   "minReportChars": 0,
+   "text": "а",
+   "engineVerdict": true,
+   "engineVerdictRepeat": true
+  },
+  {
+   "id": "0003-report-classic-ascii-99",
+   "kind": "report",
+   "variant": "classic",
+   "minReportChars": 0,
+   "text": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+   "engineVerdict": true,
+   "engineVerdictRepeat": true
+  },
+  {
+   "id": "0004-report-classic-ascii-100",
+   "kind": "report",
+   "variant": "classic",
+   "minReportChars": 0,
+   "text": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+   "engineVerdict": true,
+   "engineVerdictRepeat": true
+  },
+  {
+   "id": "0005-report-classic-ascii-101",
+   "kind": "report",
+   "variant": "classic",
+   "minReportChars": 0,
+   "text": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+   "engineVerdict": true,
+   "engineVerdictRepeat": true
+  },
+  {
+   "id": "0006-report-classic-emoji-25",
+   "kind": "report",
+   "variant": "classic",
+   "minReportChars": 0,
+   "text": "🀄🀄🀄🀄🀄🀄🀄🀄🀄🀄🀄🀄🀄🀄🀄🀄🀄🀄🀄🀄🀄🀄🀄🀄🀄",
+   "engineVerdict": true,
+   "engineVerdictRepeat": true
+  },
+  {
+   "id": "0007-report-classic-emoji-50",
+   "kind": "report",
+   "variant": "classic",
+   "minReportChars": 0,
+   "text": "🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉",
+   "engineVerdict": true,
+   "engineVerdictRepeat": true
+  },
+  {
+   "id": "0008-report-classic-cyrillic-100",
+   "kind": "report",
+   "variant": "classic",
+   "minReportChars": 0,
+   "text": "жжжжжжжжжжжжжжжжжжжжжжжжжжжжжжжжжжжжжжжжжжжжжжжжжжжжжжжжжжжжжжжжжжжжжжжжжжжжжжжжжжжжжжжжжжжжжжжжжжжж",
+   "engineVerdict": true,
+   "engineVerdictRepeat": true
+  },
+  {
+   "id": "0009-report-classic-cyrillic-200",
+   "kind": "report",
+   "variant": "classic",
+   "minReportChars": 0,
+   "text": "лллллллллллллллллллллллллллллллллллллллллллллллллллллллллллллллллллллллллллллллллллллллллллллллллллллллллллллллллллллллллллллллллллллллллллллллллллллллллллллллллллллллллллллллллллллллллллллллллллллллл",
+   "engineVerdict": true,
+   "engineVerdictRepeat": true
+  },
+  {
+   "id": "0010-report-classic-cjk-34",
+   "kind": "report",
+   "variant": "classic",
+   "minReportChars": 0,
+   "text": "盘盘盘盘盘盘盘盘盘盘盘盘盘盘盘盘盘盘盘盘盘盘盘盘盘盘盘盘盘盘盘盘盘盘",
+   "engineVerdict": true,
+   "engineVerdictRepeat": true
+  },
+  {
+   "id": "0011-report-classic-mixed-100-approx",
+   "kind": "report",
+   "variant": "classic",
+   "minReportChars": 0,
+   "text": "жжжжжжжжжжжжжжжжжжжжжжжжжжжжжжжжжжжжжжжж🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉aaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+   "engineVerdict": true,
+   "engineVerdictRepeat": true
+  },
+  {
+   "id": "0012-report-classic-whitespace-only",
+   "kind": "report",
+   "variant": "classic",
+   "minReportChars": 0,
+   "text": "   ",
+   "engineVerdict": false,
+   "engineVerdictRepeat": false
+  },
+  {
+   "id": "0013-report-classic-newlines-100",
+   "kind": "report",
+   "variant": "classic",
+   "minReportChars": 0,
+   "text": "line\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\n",
+   "engineVerdict": true,
+   "engineVerdictRepeat": true
+  },
+  {
+   "id": "0014-report-classic-padded-100",
+   "kind": "report",
+   "variant": "classic",
+   "minReportChars": 0,
+   "text": "  aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa  ",
+   "engineVerdict": true,
+   "engineVerdictRepeat": true
+  },
+  {
+   "id": "0015-report-classic-padded-1",
+   "kind": "report",
+   "variant": "classic",
+   "minReportChars": 0,
+   "text": "  а  ",
+   "engineVerdict": true,
+   "engineVerdictRepeat": true
+  },
+  {
+   "id": "0016-report-classic-zalgo",
+   "kind": "report",
+   "variant": "classic",
+   "minReportChars": 0,
+   "text": "а́а́а́а́а́а́а́а́а́а́а́а́а́а́а́а́а́а́а́а́а́а́а́а́а́а́а́а́а́а́а́а́а́а́а́а́а́а́а́а́а́а́а́а́а́а́а́а́а́а́а́а́а́а́а́а́а́а́а́а́",
+   "engineVerdict": true,
+   "engineVerdictRepeat": true
+  },
+  {
+   "id": "0017-report-classic-combining-99",
+   "kind": "report",
+   "variant": "classic",
+   "minReportChars": 0,
+   "text": "е́е́е́е́е́е́е́е́е́е́е́е́е́е́е́е́е́е́е́е́е́е́е́е́е́е́е́е́е́е́е́е́е́е́е́е́е́е́е́е́е́е́е́е́е́е́е́е́е́е́е́е́е́е́е́е́е́е́е́е́е́е́е́е́е́е́е́е́е́е́е́е́е́е́е́е́е́е́е́е́е́е́е́е́е́е́е́е́е́е́е́е́е́е́е́е́е́е́е́",
+   "engineVerdict": true,
+   "engineVerdictRepeat": true
+  },
+  {
+   "id": "0018-report-classic-number-100",
+   "kind": "report",
+   "variant": "classic",
+   "minReportChars": 0,
+   "text": "7777777777777777777777777777777777777777777777777777777777777777777777777777777777777777777777777777",
+   "engineVerdict": true,
+   "engineVerdictRepeat": true
+  },
+  {
+   "id": "0019-report-classic-long-1000",
+   "kind": "report",
+   "variant": "classic",
+   "minReportChars": 0,
+   "text": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+   "engineVerdict": true,
+   "engineVerdictRepeat": true
+  },
+  {
+   "id": "0020-report-classic-det-twin",
+   "kind": "report",
+   "variant": "classic",
+   "minReportChars": 0,
+   "text": "determinism checkdeterminism checkdeterminism checkdeterminism checkdeterminism checkdeterminism check",
+   "engineVerdict": true,
+   "engineVerdictRepeat": true
+  },
+  {
+   "id": "0021-report-legacy-mobile-empty",
+   "kind": "report",
+   "variant": "legacy-mobile",
+   "minReportChars": 100,
+   "text": "",
+   "engineVerdict": false,
+   "engineVerdictRepeat": false
+  },
+  {
+   "id": "0022-report-legacy-mobile-single-char",
+   "kind": "report",
+   "variant": "legacy-mobile",
+   "minReportChars": 100,
+   "text": "а",
+   "engineVerdict": false,
+   "engineVerdictRepeat": false
+  },
+  {
+   "id": "0023-report-legacy-mobile-ascii-99",
+   "kind": "report",
+   "variant": "legacy-mobile",
+   "minReportChars": 100,
+   "text": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+   "engineVerdict": false,
+   "engineVerdictRepeat": false
+  },
+  {
+   "id": "0024-report-legacy-mobile-ascii-100",
+   "kind": "report",
+   "variant": "legacy-mobile",
+   "minReportChars": 100,
+   "text": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+   "engineVerdict": true,
+   "engineVerdictRepeat": true
+  },
+  {
+   "id": "0025-report-legacy-mobile-ascii-101",
+   "kind": "report",
+   "variant": "legacy-mobile",
+   "minReportChars": 100,
+   "text": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+   "engineVerdict": true,
+   "engineVerdictRepeat": true
+  },
+  {
+   "id": "0026-report-legacy-mobile-emoji-25",
+   "kind": "report",
+   "variant": "legacy-mobile",
+   "minReportChars": 100,
+   "text": "🀄🀄🀄🀄🀄🀄🀄🀄🀄🀄🀄🀄🀄🀄🀄🀄🀄🀄🀄🀄🀄🀄🀄🀄🀄",
+   "engineVerdict": false,
+   "engineVerdictRepeat": false
+  },
+  {
+   "id": "0027-report-legacy-mobile-emoji-50",
+   "kind": "report",
+   "variant": "legacy-mobile",
+   "minReportChars": 100,
+   "text": "🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉",
+   "engineVerdict": true,
+   "engineVerdictRepeat": true
+  },
+  {
+   "id": "0028-report-legacy-mobile-cyrillic-100",
+   "kind": "report",
+   "variant": "legacy-mobile",
+   "minReportChars": 100,
+   "text": "жжжжжжжжжжжжжжжжжжжжжжжжжжжжжжжжжжжжжжжжжжжжжжжжжжжжжжжжжжжжжжжжжжжжжжжжжжжжжжжжжжжжжжжжжжжжжжжжжжжж",
+   "engineVerdict": true,
+   "engineVerdictRepeat": true
+  },
+  {
+   "id": "0029-report-legacy-mobile-cyrillic-200",
+   "kind": "report",
+   "variant": "legacy-mobile",
+   "minReportChars": 100,
+   "text": "лллллллллллллллллллллллллллллллллллллллллллллллллллллллллллллллллллллллллллллллллллллллллллллллллллллллллллллллллллллллллллллллллллллллллллллллллллллллллллллллллллллллллллллллллллллллллллллллллллллллл",
+   "engineVerdict": true,
+   "engineVerdictRepeat": true
+  },
+  {
+   "id": "0030-report-legacy-mobile-cjk-34",
+   "kind": "report",
+   "variant": "legacy-mobile",
+   "minReportChars": 100,
+   "text": "盘盘盘盘盘盘盘盘盘盘盘盘盘盘盘盘盘盘盘盘盘盘盘盘盘盘盘盘盘盘盘盘盘盘",
+   "engineVerdict": false,
+   "engineVerdictRepeat": false
+  },
+  {
+   "id": "0031-report-legacy-mobile-mixed-100-approx",
+   "kind": "report",
+   "variant": "legacy-mobile",
+   "minReportChars": 100,
+   "text": "жжжжжжжжжжжжжжжжжжжжжжжжжжжжжжжжжжжжжжжж🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉aaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+   "engineVerdict": true,
+   "engineVerdictRepeat": true
+  },
+  {
+   "id": "0032-report-legacy-mobile-whitespace-only",
+   "kind": "report",
+   "variant": "legacy-mobile",
+   "minReportChars": 100,
+   "text": "   ",
+   "engineVerdict": false,
+   "engineVerdictRepeat": false
+  },
+  {
+   "id": "0033-report-legacy-mobile-newlines-100",
+   "kind": "report",
+   "variant": "legacy-mobile",
+   "minReportChars": 100,
+   "text": "line\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\n",
+   "engineVerdict": false,
+   "engineVerdictRepeat": false
+  },
+  {
+   "id": "0034-report-legacy-mobile-padded-100",
+   "kind": "report",
+   "variant": "legacy-mobile",
+   "minReportChars": 100,
+   "text": "  aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa  ",
+   "engineVerdict": true,
+   "engineVerdictRepeat": true
+  },
+  {
+   "id": "0035-report-legacy-mobile-padded-1",
+   "kind": "report",
+   "variant": "legacy-mobile",
+   "minReportChars": 100,
+   "text": "  а  ",
+   "engineVerdict": false,
+   "engineVerdictRepeat": false
+  },
+  {
+   "id": "0036-report-legacy-mobile-zalgo",
+   "kind": "report",
+   "variant": "legacy-mobile",
+   "minReportChars": 100,
+   "text": "а́а́а́а́а́а́а́а́а́а́а́а́а́а́а́а́а́а́а́а́а́а́а́а́а́а́а́а́а́а́а́а́а́а́а́а́а́а́а́а́а́а́а́а́а́а́а́а́а́а́а́а́а́а́а́а́а́а́а́а́",
+   "engineVerdict": true,
+   "engineVerdictRepeat": true
+  },
+  {
+   "id": "0037-report-legacy-mobile-combining-99",
+   "kind": "report",
+   "variant": "legacy-mobile",
+   "minReportChars": 100,
+   "text": "е́е́е́е́е́е́е́е́е́е́е́е́е́е́е́е́е́е́е́е́е́е́е́е́е́е́е́е́е́е́е́е́е́е́е́е́е́е́е́е́е́е́е́е́е́е́е́е́е́е́е́е́е́е́е́е́е́е́е́е́е́е́е́е́е́е́е́е́е́е́е́е́е́е́е́е́е́е́е́е́е́е́е́е́е́е́е́е́е́е́е́е́е́е́е́е́е́е́е́",
+   "engineVerdict": true,
+   "engineVerdictRepeat": true
+  },
+  {
+   "id": "0038-report-legacy-mobile-number-100",
+   "kind": "report",
+   "variant": "legacy-mobile",
+   "minReportChars": 100,
+   "text": "7777777777777777777777777777777777777777777777777777777777777777777777777777777777777777777777777777",
+   "engineVerdict": true,
+   "engineVerdictRepeat": true
+  },
+  {
+   "id": "0039-report-legacy-mobile-long-1000",
+   "kind": "report",
+   "variant": "legacy-mobile",
+   "minReportChars": 100,
+   "text": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+   "engineVerdict": true,
+   "engineVerdictRepeat": true
+  },
+  {
+   "id": "0040-report-legacy-mobile-det-twin",
+   "kind": "report",
+   "variant": "legacy-mobile",
+   "minReportChars": 100,
+   "text": "determinism checkdeterminism checkdeterminism checkdeterminism checkdeterminism checkdeterminism check",
+   "engineVerdict": true,
+   "engineVerdictRepeat": true
+  },
+  {
+   "id": "0041-report-online-empty",
+   "kind": "report",
+   "variant": "online",
+   "minReportChars": 100,
+   "text": "",
+   "engineVerdict": false,
+   "engineVerdictRepeat": false
+  },
+  {
+   "id": "0042-report-online-single-char",
+   "kind": "report",
+   "variant": "online",
+   "minReportChars": 100,
+   "text": "а",
+   "engineVerdict": false,
+   "engineVerdictRepeat": false
+  },
+  {
+   "id": "0043-report-online-ascii-99",
+   "kind": "report",
+   "variant": "online",
+   "minReportChars": 100,
+   "text": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+   "engineVerdict": false,
+   "engineVerdictRepeat": false
+  },
+  {
+   "id": "0044-report-online-ascii-100",
+   "kind": "report",
+   "variant": "online",
+   "minReportChars": 100,
+   "text": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+   "engineVerdict": true,
+   "engineVerdictRepeat": true
+  },
+  {
+   "id": "0045-report-online-ascii-101",
+   "kind": "report",
+   "variant": "online",
+   "minReportChars": 100,
+   "text": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+   "engineVerdict": true,
+   "engineVerdictRepeat": true
+  },
+  {
+   "id": "0046-report-online-emoji-25",
+   "kind": "report",
+   "variant": "online",
+   "minReportChars": 100,
+   "text": "🀄🀄🀄🀄🀄🀄🀄🀄🀄🀄🀄🀄🀄🀄🀄🀄🀄🀄🀄🀄🀄🀄🀄🀄🀄",
+   "engineVerdict": false,
+   "engineVerdictRepeat": false
+  },
+  {
+   "id": "0047-report-online-emoji-50",
+   "kind": "report",
+   "variant": "online",
+   "minReportChars": 100,
+   "text": "🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉",
+   "engineVerdict": true,
+   "engineVerdictRepeat": true
+  },
+  {
+   "id": "0048-report-online-cyrillic-100",
+   "kind": "report",
+   "variant": "online",
+   "minReportChars": 100,
+   "text": "жжжжжжжжжжжжжжжжжжжжжжжжжжжжжжжжжжжжжжжжжжжжжжжжжжжжжжжжжжжжжжжжжжжжжжжжжжжжжжжжжжжжжжжжжжжжжжжжжжжж",
+   "engineVerdict": true,
+   "engineVerdictRepeat": true
+  },
+  {
+   "id": "0049-report-online-cyrillic-200",
+   "kind": "report",
+   "variant": "online",
+   "minReportChars": 100,
+   "text": "лллллллллллллллллллллллллллллллллллллллллллллллллллллллллллллллллллллллллллллллллллллллллллллллллллллллллллллллллллллллллллллллллллллллллллллллллллллллллллллллллллллллллллллллллллллллллллллллллллллллл",
+   "engineVerdict": true,
+   "engineVerdictRepeat": true
+  },
+  {
+   "id": "0050-report-online-cjk-34",
+   "kind": "report",
+   "variant": "online",
+   "minReportChars": 100,
+   "text": "盘盘盘盘盘盘盘盘盘盘盘盘盘盘盘盘盘盘盘盘盘盘盘盘盘盘盘盘盘盘盘盘盘盘",
+   "engineVerdict": false,
+   "engineVerdictRepeat": false
+  },
+  {
+   "id": "0051-report-online-mixed-100-approx",
+   "kind": "report",
+   "variant": "online",
+   "minReportChars": 100,
+   "text": "жжжжжжжжжжжжжжжжжжжжжжжжжжжжжжжжжжжжжжжж🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉🎉aaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+   "engineVerdict": true,
+   "engineVerdictRepeat": true
+  },
+  {
+   "id": "0052-report-online-whitespace-only",
+   "kind": "report",
+   "variant": "online",
+   "minReportChars": 100,
+   "text": "   ",
+   "engineVerdict": false,
+   "engineVerdictRepeat": false
+  },
+  {
+   "id": "0053-report-online-newlines-100",
+   "kind": "report",
+   "variant": "online",
+   "minReportChars": 100,
+   "text": "line\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\nline\n",
+   "engineVerdict": false,
+   "engineVerdictRepeat": false
+  },
+  {
+   "id": "0054-report-online-padded-100",
+   "kind": "report",
+   "variant": "online",
+   "minReportChars": 100,
+   "text": "  aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa  ",
+   "engineVerdict": true,
+   "engineVerdictRepeat": true
+  },
+  {
+   "id": "0055-report-online-padded-1",
+   "kind": "report",
+   "variant": "online",
+   "minReportChars": 100,
+   "text": "  а  ",
+   "engineVerdict": false,
+   "engineVerdictRepeat": false
+  },
+  {
+   "id": "0056-report-online-zalgo",
+   "kind": "report",
+   "variant": "online",
+   "minReportChars": 100,
+   "text": "а́а́а́а́а́а́а́а́а́а́а́а́а́а́а́а́а́а́а́а́а́а́а́а́а́а́а́а́а́а́а́а́а́а́а́а́а́а́а́а́а́а́а́а́а́а́а́а́а́а́а́а́а́а́а́а́а́а́а́а́",
+   "engineVerdict": true,
+   "engineVerdictRepeat": true
+  },
+  {
+   "id": "0057-report-online-combining-99",
+   "kind": "report",
+   "variant": "online",
+   "minReportChars": 100,
+   "text": "е́е́е́е́е́е́е́е́е́е́е́е́е́е́е́е́е́е́е́е́е́е́е́е́е́е́е́е́е́е́е́е́е́е́е́е́е́е́е́е́е́е́е́е́е́е́е́е́е́е́е́е́е́е́е́е́е́е́е́е́е́е́е́е́е́е́е́е́е́е́е́е́е́е́е́е́е́е́е́е́е́е́е́е́е́е́е́е́е́е́е́е́е́е́е́е́е́е́е́",
+   "engineVerdict": true,
+   "engineVerdictRepeat": true
+  },
+  {
+   "id": "0058-report-online-number-100",
+   "kind": "report",
+   "variant": "online",
+   "minReportChars": 100,
+   "text": "7777777777777777777777777777777777777777777777777777777777777777777777777777777777777777777777777777",
+   "engineVerdict": true,
+   "engineVerdictRepeat": true
+  },
+  {
+   "id": "0059-report-online-long-1000",
+   "kind": "report",
+   "variant": "online",
+   "minReportChars": 100,
+   "text": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+   "engineVerdict": true,
+   "engineVerdictRepeat": true
+  },
+  {
+   "id": "0060-report-online-det-twin",
+   "kind": "report",
+   "variant": "online",
+   "minReportChars": 100,
+   "text": "determinism checkdeterminism checkdeterminism checkdeterminism checkdeterminism checkdeterminism check",
+   "engineVerdict": true,
+   "engineVerdictRepeat": true
+  }
+ ]
+}
