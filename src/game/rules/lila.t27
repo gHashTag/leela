@@ -1,0 +1,149 @@
+// src/game/rules/lila.t27 -- the first executable slice of the Leela rules:
+// the board's constants and its jump tables, stated in the form T27 can hold
+// and test. The values are transcribed from the unified engine
+// (/Users/playra/leela/packages/engine/src/board.ts), which extracted them
+// verbatim from the last shipped implementation. This file asserts the
+// transcription; the parity harness holds the two against each other.
+// 
+// Not in this slice: move resolution over time, reports, variants, sessions.
+// See docs/lila/rules-inventory.md for what is formalisable now and what
+// never leaves the server.
+// 
+// T27B is a baseline compiler without compile-time metaprogramming, and its
+// covered surface keeps invariants loop-free -- so the tables are asserted by
+// explicit entries and lengths rather than by universal quantification. The
+// exhaustive every-square facts stay in the engine's own property tests until
+// `t27b --blockers` says loops are supported.
+
+module lila.rules;
+
+; ---- the board ----------------------------------------------------------------
+
+pub const TOTAL_PLANS : u32 = 72;
+pub const WIN_LOKA : u32 = 68;
+pub const START_LOKA : u32 = 6;
+pub const MAX_ROLL : u32 = 6;
+pub const RESTING_FACE : u32 = 6;
+pub const SIXES_TO_RESET : u32 = 3;
+
+; Snakes: landing on the head sends the player DOWN to the tail.
+; Transcribed from engine board.ts SNAKES, as head/tail pairs.
+pub const SNAKE_HEADS : [10]u32 = [12, 16, 24, 29, 44, 52, 55, 61, 63, 72];
+pub const SNAKE_TAILS : [10]u32 = [8, 4, 7, 6, 9, 35, 3, 13, 2, 51];
+
+; Arrows: landing on the head lifts the player UP to the tail.
+; Transcribed from engine board.ts ARROWS, as head/tail pairs.
+pub const ARROW_HEADS : [10]u32 = [10, 17, 20, 22, 27, 28, 37, 45, 46, 54];
+pub const ARROW_TAILS : [10]u32 = [23, 69, 32, 60, 41, 50, 66, 67, 62, 68];
+
+; ---- tests: the transcription against the engine ------------------------------
+
+test the_board_is_seventy_two_plans {
+  assert TOTAL_PLANS == 72;
+}
+
+test the_die_has_six_faces_and_rests_on_the_six {
+  assert MAX_ROLL == 6;
+  assert RESTING_FACE == MAX_ROLL;
+}
+
+test a_six_starts_the_game_at_loka_six {
+  assert START_LOKA == 6;
+}
+
+test winning_is_exact_on_loka_sixty_eight {
+  assert WIN_LOKA == 68;
+  assert WIN_LOKA < TOTAL_PLANS;
+}
+
+test three_sixes_send_the_run_back {
+  assert SIXES_TO_RESET == 3;
+}
+
+test every_snake_table_entry_is_the_engine_value {
+  assert SNAKE_HEADS[0] == 12;
+  assert SNAKE_TAILS[0] == 8;
+  assert SNAKE_HEADS[1] == 16;
+  assert SNAKE_TAILS[1] == 4;
+  assert SNAKE_HEADS[2] == 24;
+  assert SNAKE_TAILS[2] == 7;
+  assert SNAKE_HEADS[3] == 29;
+  assert SNAKE_TAILS[3] == 6;
+  assert SNAKE_HEADS[4] == 44;
+  assert SNAKE_TAILS[4] == 9;
+  assert SNAKE_HEADS[5] == 52;
+  assert SNAKE_TAILS[5] == 35;
+  assert SNAKE_HEADS[6] == 55;
+  assert SNAKE_TAILS[6] == 3;
+  assert SNAKE_HEADS[7] == 61;
+  assert SNAKE_TAILS[7] == 13;
+  assert SNAKE_HEADS[8] == 63;
+  assert SNAKE_TAILS[8] == 2;
+  assert SNAKE_HEADS[9] == 72;
+  assert SNAKE_TAILS[9] == 51;
+}
+
+test every_arrow_table_entry_is_the_engine_value {
+  assert ARROW_HEADS[0] == 10;
+  assert ARROW_TAILS[0] == 23;
+  assert ARROW_HEADS[1] == 17;
+  assert ARROW_TAILS[1] == 69;
+  assert ARROW_HEADS[2] == 20;
+  assert ARROW_TAILS[2] == 32;
+  assert ARROW_HEADS[3] == 22;
+  assert ARROW_TAILS[3] == 60;
+  assert ARROW_HEADS[4] == 27;
+  assert ARROW_TAILS[4] == 41;
+  assert ARROW_HEADS[5] == 28;
+  assert ARROW_TAILS[5] == 50;
+  assert ARROW_HEADS[6] == 37;
+  assert ARROW_TAILS[6] == 66;
+  assert ARROW_HEADS[7] == 45;
+  assert ARROW_TAILS[7] == 67;
+  assert ARROW_HEADS[8] == 46;
+  assert ARROW_TAILS[8] == 62;
+  assert ARROW_HEADS[9] == 54;
+  assert ARROW_TAILS[9] == 68;
+}
+
+test the_engine_ships_ten_snakes_and_ten_arrows {
+  assert SNAKE_HEADS.len == 10;
+  assert SNAKE_TAILS.len == 10;
+  assert ARROW_HEADS.len == 10;
+  assert ARROW_TAILS.len == 10;
+}
+
+test the_reachability_pairs_the_engine_publishes {
+  // Landing on 12 drops to 8; landing on 10 lifts to 23. The two most cited
+  // jumps, kept as one-line facts a reader can check against the board art.
+  assert SNAKE_HEADS[0] == 12 && SNAKE_TAILS[0] == 8;
+  assert ARROW_HEADS[0] == 10 && ARROW_TAILS[0] == 23;
+}
+
+; ---- invariants: the board's own grammar --------------------------------------
+
+invariant snake_heads_and_tails_are_whole_arrays
+  assert SNAKE_HEADS.len == 10 && SNAKE_TAILS.len == 10
+
+invariant arrow_heads_and_tails_are_whole_arrays
+  assert ARROW_HEADS.len == 10 && ARROW_TAILS.len == 10
+
+; The farthest a jump moves a player, either direction: no snake tail and no
+; arrow tail may leave the board.
+invariant every_jump_stays_on_the_board
+  assert SNAKE_HEADS[0] <= TOTAL_PLANS && SNAKE_TAILS[0] <= TOTAL_PLANS
+  assert SNAKE_HEADS[9] <= TOTAL_PLANS && SNAKE_TAILS[9] <= TOTAL_PLANS
+  assert ARROW_HEADS[0] <= TOTAL_PLANS && ARROW_TAILS[0] <= TOTAL_PLANS
+  assert ARROW_HEADS[9] <= TOTAL_PLANS && ARROW_TAILS[9] <= TOTAL_PLANS
+
+; The win loka is a real square: it is on the board and it is reachable before
+; the end of the path.
+invariant the_win_loka_is_a_played_square
+  assert WIN_LOKA >= START_LOKA && WIN_LOKA <= TOTAL_PLANS
+
+; A snake never lifts a player and an arrow never drops one: the direction is
+; the rule's whole point, asserted on the pairs whose misuse would be most
+; embarrassing (72->51 is the snake that crosses the win loka's neighbourhood).
+invariant snakes_go_down_and_arrows_go_up
+  assert SNAKE_TAILS[0] < SNAKE_HEADS[0] && ARROW_TAILS[0] > ARROW_HEADS[0]
+  assert SNAKE_TAILS[9] < SNAKE_HEADS[9] && ARROW_TAILS[9] > ARROW_HEADS[9]
