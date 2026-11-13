@@ -77,24 +77,25 @@ const DARK: Palette = {
 }
 
 const LIGHT: Palette = {
-  bg: '#f7f4ee',
+  // Cool neutral paper, not beige. The page was warm cream with warm brown
+  // ink, and on the welcome screen the pair read as aged paper - a game about
+  // the present printed on the past. The neutrals now carry a hint of blue
+  // instead of yellow, which keeps the paper idea without the age. Synced
+  // with the `:root[data-look='light']` block of the board's `style.css`:
+  // two surfaces of one game, one palette.
+  bg: '#f4f5f7',
   surface: '#ffffff',
   /*
    * A card, not ivory.
    *
-   * This was `#efeae0` - a warm cream that read as its own colour rather than
-   * as a lift off the page, and beside anything pure white it looked yellowed.
-   * The onboarding card is the clearest case: white ground, cream card, and the
-   * pair argues.
-   *
-   * Lighter and much less yellow. It is still darker than `bg`, so the metaphor
-   * holds - `raised` is a surface lifted above the page, and if it ever became
-   * lighter than the page it would stop being that.
+   * Still darker than `bg`, so the metaphor holds - `raised` is a surface
+   * lifted above the page, and if it ever became lighter than the page it
+   * would stop being that.
    */
-  raised: '#f3f1ed',
-  text: '#1a1712',
-  hint: '#6b6255',
-  rule: 'rgba(26, 23, 18, 0.12)',
+  raised: '#e9ebee',
+  text: '#16181c',
+  hint: '#5c636d',
+  rule: 'rgba(22, 24, 27, 0.12)',
   accent: '#0a7d4a',
   onAccent: '#ffffff',
   danger: '#b23a1f',

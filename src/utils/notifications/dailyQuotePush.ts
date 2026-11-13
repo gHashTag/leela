@@ -19,6 +19,13 @@ const TOPIC = 'daily-quote'
 
 export async function subscribeToDailyQuote(lang: string): Promise<void> {
   try {
+    // A dev build waits before asking: the permission sheet would otherwise
+    // land on the welcome screen seconds after first launch, on top of the
+    // very screen a developer or a screenshot is trying to look at.
+    // Production is untouched - the request goes out immediately there.
+    if (__DEV__) {
+      await new Promise((resolve) => setTimeout(resolve, 60_000))
+    }
     const settings = await notifee.requestPermission()
     if (settings.authorizationStatus < AuthorizationStatus.AUTHORIZED) {
       return

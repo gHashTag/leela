@@ -35,7 +35,8 @@ export interface UserState {
   pro: boolean
 }
 
-const RevenueCatContext = createContext<RevenueCatProps>({
+// Exported so a screenshot harness can hand the screen demo packages.
+export const RevenueCatContext = createContext<RevenueCatProps>({
   purchasePackage: async () => false,
   restorePermissions: async () => ({}) as CustomerInfo,
   user: { pro: false },

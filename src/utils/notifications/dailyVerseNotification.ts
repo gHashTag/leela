@@ -32,6 +32,14 @@ export function getNextDailyVerseTimestamp(date = new Date()): number {
 export async function scheduleDailyVerseNotification(
   t: TFunction
 ): Promise<void> {
+  // Same dev-only wait as the other two notification paths: scheduling a
+  // trigger notification asks iOS for permission on the spot, and the sheet
+  // landing on the welcome screen seconds after first launch is on top of
+  // the screen a developer or a screenshot is looking at. Production is
+  // untouched - the schedule goes out immediately there.
+  if (__DEV__) {
+    await new Promise((resolve) => setTimeout(resolve, 60_000))
+  }
   try {
     await notifee.createChannel({
       id: CHANNEL_ID,

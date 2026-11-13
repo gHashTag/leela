@@ -19,6 +19,13 @@ makePersistable(MessagingStore, {
 
 const fetchBusinesses = () => {
   const requestUserPermission = async () => {
+    // Same dev-only wait as `dailyQuotePush`: without it the permission sheet
+    // lands on the welcome screen seconds after first launch, on top of the
+    // screen a developer or a screenshot is looking at. Production is
+    // untouched.
+    if (__DEV__) {
+      await new Promise((resolve) => setTimeout(resolve, 60_000))
+    }
     const authStatus = await messaging().requestPermission()
     const enabled =
       authStatus === messaging.AuthorizationStatus.AUTHORIZED ||
