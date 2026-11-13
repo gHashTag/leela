@@ -23,7 +23,7 @@ const fetchBusinesses = () => {
     // lands on the welcome screen seconds after first launch, on top of the
     // screen a developer or a screenshot is looking at. Production is
     // untouched.
-    if (__DEV__) {
+    if (__DEV__ && !process.env.JEST_WORKER_ID) {
       await new Promise((resolve) => setTimeout(resolve, 60_000))
     }
     const authStatus = await messaging().requestPermission()
