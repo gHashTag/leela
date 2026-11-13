@@ -65,7 +65,7 @@ const PROMISES = ['throws', 'guide', 'noAds'] as const
 const SubscriptionScreen: React.FC = () => {
   const { t } = useTranslation()
 
-  const { packages, purchasePackage, restorePermissions, isLoading } =
+  const { packages, purchasePackage, restorePurchases, reloadOfferings, isLoading } =
     useRevenueCat()
 
   const [selectedPackage, setSelectedPackage] =
@@ -104,19 +104,32 @@ const SubscriptionScreen: React.FC = () => {
 
   const handlePurchase = async () => {
     if (purchasePackage && selectedPackage) {
-      try {
-        // `false` is a cancellation, not a success: the paywall stays open.
-        // This used to close after any resolved promise, including the
-        // provider's swallowed failures — a tap that did nothing and a screen
-        // that vanished as though the purchase had landed.
-        const bought = await purchasePackage(selectedPackage)
-        if (bought) goBack()
-      } catch (error) {
-        captureException(error, 'handlePurchase')
-        Alert.alert(
-          'Error',
-          `There was an error processing your purchase. ${String(error)}`
-        )
+      // The provider answers with an outcome, not an exception: what the
+      // player sees follows from the status alone, and no path here can close
+      // the paywall over a purchase that did not land.
+      const outcome = await purchasePackage(selectedPackage)
+      switch (outcome.status) {
+        case 'granted':
+          goBack()
+          break
+        case 'already-active':
+          Alert.alert(t('subscription.alreadyPro'))
+          goBack()
+          break
+        case 'cancelled':
+          // The player dismissed Apple's sheet. Not an error; nothing shown,
+          // nothing reported, and the paywall stays where it was.
+          break
+        case 'failed':
+          // Already reported by the provider; here the player is the one who
+          // needs the words.
+          Alert.alert(
+            'Error',
+            outcome.message === 'processing'
+              ? t('subscription.processing')
+              : `There was an error processing your purchase. ${outcome.message}`
+          )
+          break
       }
     }
   }
@@ -138,16 +151,25 @@ const SubscriptionScreen: React.FC = () => {
   }
 
   const onAlreadyBought = async () => {
-    try {
-      if (restorePermissions) {
-        await restorePermissions()
-      }
-    } catch (error) {
-      captureException(error, 'onAlreadyBought')
-      Alert.alert(
-        'Error',
-        `There was an error processing your purchase. ${error}}`
-      )
+    // A restore answers with a fact, not an error: Pro returned, nothing was
+    // found, or the attempt failed. "Nothing found" is a neutral sentence —
+    // a player without an old purchase made no mistake.
+    if (!restorePurchases) return
+    const outcome = await restorePurchases()
+    switch (outcome.status) {
+      case 'granted':
+        Alert.alert(t('subscription.restored'))
+        goBack()
+        break
+      case 'nothing-found':
+        Alert.alert(t('subscription.nothingToRestore'))
+        break
+      case 'failed':
+        Alert.alert(
+          'Error',
+          `There was an error processing your purchase. ${outcome.message}`
+        )
+        break
     }
   }
 
@@ -274,6 +296,34 @@ const SubscriptionScreen: React.FC = () => {
         </Pressable>
         {isLoading ? (
           <Loading />
+        ) : packages.length === 0 ? (
+          <>
+            {/*
+              No plans came back. This used to be silence: an empty offering
+              rendered an empty page with a dimmed Buy button and no words —
+              indistinguishable from a bug. The store's answer is named, and
+              the player can ask for it again.
+            */}
+            <Text
+              h="h4"
+              textStyle={styles.renewal}
+              title={t('subscription.noPlans')}
+            />
+            <Pressable
+              onPress={() => {
+                if (reloadOfferings) reloadOfferings()
+              }}
+              accessibilityRole="button"
+              accessibilityLabel={t('subscription.retry')}
+              style={styles.featureLink}
+            >
+              <Text
+                h="h3"
+                textStyle={styles.featureLinkText}
+                title={t('subscription.retry')}
+              />
+            </Pressable>
+          </>
         ) : (
           <>
             {packages.map((pack) => (
@@ -361,6 +411,11 @@ const SubscriptionScreen: React.FC = () => {
           textStyle={styles.bought}
           title={t('alreadyBought')}
           onPress={onAlreadyBought}
+          // A control that acts, named as one: VoiceOver read it as plain
+          // text, and a player on it had no way to know it answered
+          // "I already paid".
+          accessibilityRole="button"
+          accessibilityLabel={t('alreadyBought')}
         />
         <Space height={SPACE.sm} />
         <Text

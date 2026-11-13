@@ -1,12 +1,12 @@
 import React from 'react'
 import { Alert } from 'react-native'
-import { render, waitFor } from '@testing-library/react-native'
-import Purchases from 'react-native-purchases'
+import { act, render, waitFor } from '@testing-library/react-native'
+import Purchases, { PURCHASES_ERROR_CODE } from 'react-native-purchases'
 
-import { goBack } from '../../constants'
+import { captureException, goBack } from '../../constants'
 import { RevenueCatProvider } from '../../providers/RevenueCatProvider'
 import { SubscriptionScreen } from './index'
-import { goBack } from '../../constants'
+import { captureException, goBack } from '../../constants'
 
 /**
  * The purchase chain, end to end inside the app: a player taps **Buy Pro**,
@@ -50,6 +50,14 @@ const buyButton = (screen: ReturnType<typeof renderPaywall>) =>
       node.props.accessibilityLabel === 'Buy Pro'
   )
 
+// One press, once. `waitFor` would re-run an onPress repeatedly and consume
+// the scripted SDK answers out of order.
+const press = async (node: { props: { onPress: () => void } }) => {
+  await act(async () => {
+    node.props.onPress()
+  })
+}
+
 const OFFERING_PACKAGES = [
   {
     identifier: '$rc_monthly',
@@ -63,14 +71,37 @@ const OFFERING_PACKAGES = [
   }
 ]
 
+// The two customer facts every test needs to set: what the SDK answered,
+// and whether the `pro plan` entitlement is active in the customer that the
+// provider re-reads afterwards.
+const proCustomer = {
+  customerInfo: {
+    entitlements: { active: { 'pro plan': { identifier: 'pro plan' } } }
+  }
+}
+const bareCustomer = {
+  customerInfo: { entitlements: { active: {} } }
+}
+const withEntitlement = (info: Record<string, unknown>) => ({
+  ...info,
+  entitlements: {
+    ...(info.customerInfo as Record<string, unknown> | undefined)?.entitlements,
+    active: { 'pro plan': { identifier: 'pro plan' } }
+  }
+})
+
 beforeEach(() => {
   ;(Purchases.getOfferings as jest.Mock).mockResolvedValue({
     current: { availablePackages: OFFERING_PACKAGES },
     all: {}
   })
-  ;(Purchases.purchasePackage as jest.Mock).mockClear()
+  ;(Purchases.getCustomerInfo as jest.Mock).mockReset()
+  ;(Purchases.getCustomerInfo as jest.Mock).mockResolvedValue(proCustomer.customerInfo)
+  ;(Purchases.purchasePackage as jest.Mock).mockReset()
+  ;(Purchases.purchasePackage as jest.Mock).mockResolvedValue({})
   ;(Purchases.configure as jest.Mock).mockClear()
   ;(goBack as jest.Mock).mockClear()
+  ;(captureException as jest.Mock).mockClear()
   jest.spyOn(Alert, 'alert').mockImplementation(() => {})
 })
 
@@ -83,11 +114,10 @@ describe('tapping Buy Pro', () => {
     const screen = renderPaywall()
     await waitFor(() => expect(buyButton(screen)).toBeTruthy())
     ;(Purchases.purchasePackage as jest.Mock).mockResolvedValueOnce({})
+    ;(Purchases.getCustomerInfo as jest.Mock).mockResolvedValueOnce(proCustomer.customerInfo)
 
     screen.UNSAFE_queryByProps({ accessibilityLabel: 'Buy Pro' })
-    await waitFor(() => {
-      buyButton(screen)!.props.onPress()
-    })
+    await press(buyButton(screen)!)
     await waitFor(() => {
       expect(Purchases.purchasePackage).toHaveBeenCalledTimes(1)
       expect(Purchases.purchasePackage).toHaveBeenCalledWith(
@@ -126,11 +156,146 @@ describe('tapping Buy Pro', () => {
       userCancelled: true
     })
 
-    await waitFor(() => {
-      buyButton(screen)!.props.onPress()
-    })
+    await press(buyButton(screen)!)
     // Cancellation is not an error: no alert, and no closing either.
-    await waitFor(() => expect(Alert.alert).not.toHaveBeenCalled())
+    await act(async () => {})
+    expect(Alert.alert).not.toHaveBeenCalled()
+    expect(goBack).not.toHaveBeenCalled()
+  })
+})
+
+describe('the order', () => {
+  it('renders the available packages and arms the button', async () => {
+    const screen = renderPaywall()
+    await waitFor(() => expect(Purchases.getOfferings).toHaveBeenCalled())
+    await waitFor(() => {
+      const labels = screen
+        .UNSAFE_queryAllByProps({ accessibilityRole: 'radio' })
+        .map((node: { props: { accessibilityLabel?: string } }) =>
+          String(node.props.accessibilityLabel)
+        )
+      for (const pack of OFFERING_PACKAGES) {
+        expect(labels.some((label) => label.includes(pack.product.priceString))).toBe(
+          true
+        )
+      }
+      const buy = buyButton(screen)
+      expect(buy).toBeTruthy()
+      expect(buy!.props.disabled).toBeFalsy()
+    })
+  })
+
+  it('grants access only after the entitlement is active', async () => {
+    const screen = renderPaywall()
+    await waitFor(() => expect(buyButton(screen)).toBeTruthy())
+    // The SDK accepted, but the backend has not turned it into entitlements.
+    ;(Purchases.purchasePackage as jest.Mock).mockResolvedValueOnce({})
+    ;(Purchases.getCustomerInfo as jest.Mock).mockResolvedValueOnce(
+      bareCustomer.customerInfo
+    )
+
+    await press(buyButton(screen)!)
+    await waitFor(() => expect(Alert.alert).toHaveBeenCalledTimes(1))
+    expect(String((Alert.alert as jest.Mock).mock.calls[0][1])).toContain(
+      'processed'
+    )
+    expect(goBack).not.toHaveBeenCalled()
+  })
+
+  it('treats an already-purchased product as possession, not failure', async () => {
+    const screen = renderPaywall()
+    await waitFor(() => expect(buyButton(screen)).toBeTruthy())
+    ;(Purchases.purchasePackage as jest.Mock).mockRejectedValueOnce({
+      code: PURCHASES_ERROR_CODE.PRODUCT_ALREADY_PURCHASED_ERROR
+    })
+    ;(Purchases.getCustomerInfo as jest.Mock).mockResolvedValueOnce(
+      proCustomer.customerInfo
+    )
+
+    await press(buyButton(screen)!)
+    await waitFor(() => expect(Alert.alert).toHaveBeenCalledTimes(1))
+    expect(String((Alert.alert as jest.Mock).mock.calls[0][0])).toContain(
+      'already have Pro'
+    )
+    expect(goBack).toHaveBeenCalledTimes(1)
+    expect(captureException).not.toHaveBeenCalled()
+  })
+
+  it('restore returns Pro to this device and closes the paywall', async () => {
+    const screen = renderPaywall()
+    await waitFor(() => expect(buyButton(screen)).toBeTruthy())
+    ;(Purchases.restorePurchases as jest.Mock).mockResolvedValueOnce(
+      withEntitlement(proCustomer)
+    )
+
+    const restore = screen.UNSAFE_queryAllByProps({
+      accessibilityRole: 'button'
+    }).find((node: { props: { accessibilityLabel: string } }) =>
+      node.props.accessibilityLabel.includes('Bought')
+    )
+    expect(restore).toBeTruthy()
+    await press(restore!)
+    await waitFor(() => expect(Alert.alert).toHaveBeenCalledTimes(1))
+    expect(String((Alert.alert as jest.Mock).mock.calls[0][0])).toContain(
+      'restored'
+    )
+    expect(goBack).toHaveBeenCalledTimes(1)
+  })
+
+  it('tells the player plainly when restore finds nothing', async () => {
+    const screen = renderPaywall()
+    await waitFor(() => expect(buyButton(screen)).toBeTruthy())
+    ;(Purchases.restorePurchases as jest.Mock).mockResolvedValueOnce(
+      bareCustomer
+    )
+
+    const restore = screen.UNSAFE_queryAllByProps({
+      accessibilityRole: 'button'
+    }).find((node: { props: { accessibilityLabel: string } }) =>
+      node.props.accessibilityLabel.includes('Bought')
+    )
+    await press(restore!)
+    await waitFor(() => expect(Alert.alert).toHaveBeenCalledTimes(1))
+    expect(String((Alert.alert as jest.Mock).mock.calls[0][0])).toContain(
+      'No active purchases'
+    )
+    expect(goBack).not.toHaveBeenCalled()
+    expect(captureException).not.toHaveBeenCalled()
+  })
+
+  it('names the empty store and offers a retry, instead of a blank page', async () => {
+    ;(Purchases.getOfferings as jest.Mock).mockResolvedValue({
+      current: null,
+      all: {}
+    })
+    const screen = renderPaywall()
+    await waitFor(() => {
+      expect(
+        screen.UNSAFE_queryAllByProps({ accessibilityLabel: 'Try again' })
+          .length
+      ).toBeGreaterThan(0)
+    })
+    // And the retry asks the store again.
+    const calls = (Purchases.getOfferings as jest.Mock).mock.calls.length
+    await act(async () => {
+      screen.UNSAFE_queryAllByProps({ accessibilityLabel: 'Try again' })[0].props.onPress()
+    })
+    await waitFor(() =>
+      expect((Purchases.getOfferings as jest.Mock).mock.calls.length).toBeGreaterThan(calls)
+    )
+  })
+
+  it('never reports a cancellation to Sentry', async () => {
+    const screen = renderPaywall()
+    await waitFor(() => expect(buyButton(screen)).toBeTruthy())
+    ;(Purchases.purchasePackage as jest.Mock).mockRejectedValueOnce({
+      userCancelled: true
+    })
+
+    await press(buyButton(screen)!)
+    await act(async () => {})
+    expect(Alert.alert).not.toHaveBeenCalled()
+    expect(captureException).not.toHaveBeenCalled()
     expect(goBack).not.toHaveBeenCalled()
   })
 })

@@ -2,7 +2,11 @@ import { APPLE, GOOGLE, RU_STORE } from '@env'
 import React from 'react'
 import { createContext, useContext, useEffect, useState } from 'react'
 import { Platform } from 'react-native'
-import Purchases, { LOG_LEVEL, PurchasesPackage } from 'react-native-purchases'
+import Purchases, {
+  LOG_LEVEL,
+  PURCHASES_ERROR_CODE,
+  PurchasesPackage
+} from 'react-native-purchases'
 import { CustomerInfo } from 'react-native-purchases'
 import { captureException, onLeaveFeedback } from '../constants'
 import { actionSubscribeStore } from '../store/SubscribeStore'
@@ -17,9 +21,34 @@ const APIKeys = {
   google: GOOGLE
 }
 
+/** What a finished purchase attempt means for the player. */
+export type PurchaseOutcome =
+  | { status: 'granted' }
+  | { status: 'cancelled' }
+  | { status: 'already-active' }
+  | { status: 'failed'; message: string }
+
+/** What an explicit restore attempt means for the player. */
+export type RestoreOutcome =
+  | { status: 'granted' }
+  | { status: 'nothing-found' }
+  | { status: 'failed'; message: string }
+
+/**
+ * The entitlement that is the only key to Pro. Named for the dashboard —
+ * `pro plan`, with the space — and asserted in one place, so a rename on the
+ * RevenueCat side fails this file before it fails a paying player.
+ */
+const PRO_ENTITLEMENT = 'pro plan'
+
+/** Whether a CustomerInfo carries the active Pro entitlement. */
+const proEntitlementActive = (info?: CustomerInfoT | null): boolean =>
+  Boolean(info?.entitlements?.active && PRO_ENTITLEMENT in info.entitlements.active)
+
 interface RevenueCatProps {
-  purchasePackage?: (pack: PurchasesPackage) => Promise<boolean>
-  restorePermissions?: () => Promise<CustomerInfo>
+  purchasePackage?: (pack: PurchasesPackage) => Promise<PurchaseOutcome>
+  restorePurchases?: () => Promise<RestoreOutcome>
+  reloadOfferings?: () => Promise<void>
   user: UserState
   packages: PurchasesPackage[]
   isLoading: boolean
@@ -35,10 +64,10 @@ export interface UserState {
   pro: boolean
 }
 
-// Exported so a screenshot harness can hand the screen demo packages.
+// Export context for easy usage
 export const RevenueCatContext = createContext<RevenueCatProps>({
-  purchasePackage: async () => false,
-  restorePermissions: async () => ({}) as CustomerInfo,
+  purchasePackage: async () => ({ status: 'failed', message: 'not configured' }),
+  restorePurchases: async () => ({ status: 'nothing-found' }),
   user: { pro: false },
   packages: [],
   isLoading: false
@@ -114,6 +143,12 @@ export const RevenueCatProvider = ({ children }: any) => {
     }
   }
 
+  // The player taps Retry: the offerings are read again. Exposed so a paywall
+  // that received none can ask for them itself instead of sitting blank.
+  const reloadOfferings = async () => {
+    await loadOfferings()
+  }
+
   // Update user state based on previous purchases
   const updateCustomerInformation = async (customerInfo: CustomerInfoT) => {
     let newUser: UserState = { pro: false }
@@ -151,46 +186,78 @@ export const RevenueCatProvider = ({ children }: any) => {
     setUser(newUser)
   }
 
-  // Purchase a package
+  // Purchase a package, and answer with what the player should see.
   //
   // This used to swallow every failure: a rejected purchase was reported to
-  // Sentry and the promise resolved anyway, so SubscriptionScreen's own
-  // `catch` was dead code — and its `goBack()` ran after a purchase that had
-  // not happened, closing the paywall over a silent failure. The player saw a
-  // tap do nothing. The answer is now `true` when the purchase landed and
-  // `false` when it was cancelled — the one outcome that is not a failure —
-  // and any other rejection is reported here and rethrown, so the screen can
-  // speak and stay open.
-  const purchasePackage = async (pack: PurchasesPackage): Promise<boolean> => {
+  // Sentry and the promise resolved anyway, so the screen closed over a
+  // silent failure and the player saw a tap do nothing.
+  //
+  // The contract now is the outcome, not the exception:
+  //   - `granted`  — the SDK accepted AND the `pro plan` entitlement is
+  //                  active in the freshly read CustomerInfo. A purchase the
+  //                  backend has not turned into entitlements yet is NOT a
+  //                  grant: the player is told it is processing instead.
+  //   - `cancelled`— the player dismissed Apple's sheet. Not an error, not a
+  //                  Sentry incident, nothing displayed.
+  //   - `already-active` — the SDK reports the product already purchased;
+  //                  treated as possession, not failure.
+  //   - `failed`   — everything else: reported here, message carried to the
+  //                  screen so the player reads the actual reason.
+  const purchasePackage = async (
+    pack: PurchasesPackage
+  ): Promise<PurchaseOutcome> => {
     if (RU_STORE) {
-      throw new Error('Purchases are not available in this storefront')
+      return {
+        status: 'failed',
+        message: 'Purchases are not available in this storefront'
+      }
     }
     try {
       await Purchases.purchasePackage(pack)
-      return true
     } catch (e: any) {
-      if (e?.userCancelled) return false
+      if (e?.userCancelled) return { status: 'cancelled' }
+      const alreadyPurchased =
+        e?.code === PURCHASES_ERROR_CODE.PRODUCT_ALREADY_PURCHASED_ERROR ||
+        /already/i.test(String(e?.message ?? ''))
+      if (alreadyPurchased) {
+        const info = (await Purchases.getCustomerInfo()) as CustomerInfoT
+        if (proEntitlementActive(info)) return { status: 'already-active' }
+      }
       captureException(e, 'purchasePackage')
-      throw e
+      return { status: 'failed', message: String(e?.message ?? e) }
     }
+
+    // The purchase landed; the entitlement is the only key. Re-read the
+    // customer rather than trusting the purchase's own echo.
+    try {
+      const info = (await Purchases.getCustomerInfo()) as CustomerInfoT
+      if (proEntitlementActive(info)) return { status: 'granted' }
+    } catch (e: any) {
+      captureException(e, 'purchasePackage.entitlementCheck')
+    }
+    return { status: 'failed', message: 'processing' }
   }
 
-  // Restore previous purchases
-  const restorePermissions = async () => {
+  // Restore, by explicit player action only. Answers with the same three
+  // facts the player needs: Pro returned, nothing found, or the attempt
+  // failed.
+  const restorePurchases = async (): Promise<RestoreOutcome> => {
     try {
-      const customer = await Purchases.restorePurchases()
-      return customer ?? {}
-    } catch (error) {
-      captureException(error, 'restorePermissions')
-      return {}
+      const customer = (await Purchases.restorePurchases()) as CustomerInfoT
+      if (proEntitlementActive(customer)) return { status: 'granted' }
+      return { status: 'nothing-found' }
+    } catch (e: any) {
+      captureException(e, 'restorePermissions')
+      return { status: 'failed', message: String(e?.message ?? e) }
     }
   }
 
   const value = {
-    restorePermissions,
+    restorePurchases,
     user,
     packages,
-    purchasePackage
+    purchasePackage,
+    reloadOfferings
   }
 
   return (

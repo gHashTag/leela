@@ -1136,6 +1136,12 @@
     "renewal": "Renews automatically until cancelled. Cancel any time in your Apple ID settings.",
     "terms": "Terms of Use",
     "privacy": "Privacy Policy",
-    "pickPlanFirst": "Choose a plan first"
+    "pickPlanFirst": "Choose a plan first",
+    "noPlans": "Plans are temporarily unavailable. Check your connection and try again.",
+    "retry": "Try again",
+    "alreadyPro": "You already have Pro.",
+    "restored": "Pro has been restored to this device.",
+    "nothingToRestore": "No active purchases were found to restore.",
+    "processing": "Your purchase is being processed. Pro will appear here shortly."
   }
 }
