@@ -1,0 +1,86 @@
+{
+  "identifier" : "7C1E4A2B-90DD-4B6F-9C31-A5E2D4B8F001",
+  "nonRenewingSubscriptions" : [
+
+  ],
+  "products" : [
+
+  ],
+  "settings" : {
+    "_applicationInternalID" : "1296604457",
+    "_developerTeamID" : "5EM4M85VSQ",
+    "_failTransactionsEnabled" : false,
+    "_locale" : "en_US",
+    "_storefront" : "USA",
+    "_storeKitErrors" : [
+
+    ]
+  },
+  "subscriptionGroups" : [
+    {
+      "id" : "7C1E4A2B-90DD-4B6F-9C31-A5E2D4B8F002",
+      "localizations" : [
+        {
+          "description" : "Every plane, every throw, the guide answering.",
+          "displayName" : "Leela Pro",
+          "locale" : "en_US"
+        }
+      ],
+      "name" : "Leela Pro",
+      "subscriptions" : [
+        {
+          "adHocOffers" : [
+
+          ],
+          "codeOffers" : [
+
+          ],
+          "displayPrice" : "2.99",
+          "familyShareable" : false,
+          "groupNumber" : 1,
+          "internalID" : "7C1E4A2B-90DD-4B6F-9C31-A5E2D4B8F003",
+          "introductoryOffer" : null,
+          "localizations" : [
+            {
+              "description" : "One month of Leela Pro.",
+              "displayName" : "Pro Monthly",
+              "locale" : "en_US"
+            }
+          ],
+          "productID" : "xyz.ghashtag.dharma.pro.monthly",
+          "recurringSubscriptionPeriod" : "P1M",
+          "resubscriptionPolicy" : null,
+          "type" : "RecurringSubscription"
+        },
+        {
+          "adHocOffers" : [
+
+          ],
+          "codeOffers" : [
+
+          ],
+          "displayPrice" : "19.99",
+          "familyShareable" : false,
+          "groupNumber" : 1,
+          "internalID" : "7C1E4A2B-90DD-4B6F-9C31-A5E2D4B8F004",
+          "introductoryOffer" : null,
+          "localizations" : [
+            {
+              "description" : "One year of Leela Pro.",
+              "displayName" : "Pro Yearly",
+              "locale" : "en_US"
+            }
+          ],
+          "productID" : "xyz.ghashtag.dharma.pro.yearly",
+          "recurringSubscriptionPeriod" : "P1Y",
+          "resubscriptionPolicy" : null,
+          "type" : "RecurringSubscription"
+        }
+      ]
+    }
+  ],
+  "version" : {
+    "major" : 4,
+    "minor" : 0
+  }
+}

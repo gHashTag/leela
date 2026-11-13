@@ -97,41 +97,48 @@ const SubscriptionScreen: React.FC = () => {
   }, [packages, selectedPackage])
   const [showSample, setShowSample] = useState(false)
   const [showFeatureExplainer, setShowFeatureExplainer] = useState(false)
+  // True while a purchase is in flight. Apple's sheet can hang for seconds;
+  // a second tap in that window must not reach the SDK a second time.
+  const [purchasing, setPurchasing] = useState(false)
 
   const handlePackageSelection = (pack: PurchasesPackage) => {
     setSelectedPackage(pack)
   }
 
   const handlePurchase = async () => {
-    if (purchasePackage && selectedPackage) {
-      // The provider answers with an outcome, not an exception: what the
-      // player sees follows from the status alone, and no path here can close
-      // the paywall over a purchase that did not land.
-      const outcome = await purchasePackage(selectedPackage)
-      switch (outcome.status) {
-        case 'granted':
-          goBack()
-          break
-        case 'already-active':
-          Alert.alert(t('subscription.alreadyPro'))
-          goBack()
-          break
-        case 'cancelled':
-          // The player dismissed Apple's sheet. Not an error; nothing shown,
-          // nothing reported, and the paywall stays where it was.
-          break
-        case 'failed':
-          // Already reported by the provider; here the player is the one who
-          // needs the words.
-          Alert.alert(
-            'Error',
-            outcome.message === 'processing'
-              ? t('subscription.processing')
-              : `There was an error processing your purchase. ${outcome.message}`
-          )
-          break
-      }
+    if (purchasing || !purchasePackage || !selectedPackage) return
+
+    // The provider answers with an outcome, not an exception: what the
+    // player sees follows from the status alone, and no path here can close
+    // the paywall over a purchase that did not land.
+    setPurchasing(true)
+    const outcome = await purchasePackage(selectedPackage)
+    switch (outcome.status) {
+      case 'granted':
+        goBack()
+        break
+      case 'already-active':
+        Alert.alert(t('subscription.alreadyPro'))
+        goBack()
+        break
+      case 'cancelled':
+        // The player dismissed Apple's sheet. Not an error; nothing shown,
+        // nothing reported, and the paywall stays where it was.
+        break
+      case 'failed':
+        // Already reported by the provider; here the player is the one who
+        // needs the words.
+        Alert.alert(
+          'Error',
+          outcome.message === 'processing'
+            ? t('subscription.processing')
+            : `There was an error processing your purchase. ${outcome.message}`
+        )
+        break
     }
+    // The guard lifts only when the outcome is fully handled, so a second
+    // tap during Apple's own dialog never reaches the SDK.
+    setPurchasing(false)
   }
 
   const onPress = () => goBack()
@@ -369,6 +376,7 @@ const SubscriptionScreen: React.FC = () => {
           title="buy"
           selectedPackage={selectedPackage}
           onPress={handlePurchase}
+          disabled={purchasing}
         />
         <GiftSubscriptionButton selectedPackage={selectedPackage} />
 

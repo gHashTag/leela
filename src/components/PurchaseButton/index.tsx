@@ -20,7 +20,8 @@ interface PurchaseButtonProps extends TouchableOpacityProps {
 const PurchaseButton: React.FC<PurchaseButtonProps> = ({
   title,
   selectedPackage,
-  onPress
+  onPress,
+  disabled: disabledProp = false
 }) => {
   const { t } = useTranslation()
   const palette = useTheme()
@@ -29,7 +30,10 @@ const PurchaseButton: React.FC<PurchaseButtonProps> = ({
   return (
     <TouchableOpacity
       onPress={onPress}
-      disabled={!selectedPackage}
+      // A purchase in flight (or a package not chosen yet) both dim the
+      // control and refuse it: a second tap during Apple's own dialog must
+      // not reach the SDK a second time.
+      disabled={!selectedPackage || disabledProp}
       /*
        * The button that spends money, named and with its state said aloud.
        *

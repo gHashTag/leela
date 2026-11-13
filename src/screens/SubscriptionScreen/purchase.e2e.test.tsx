@@ -285,6 +285,31 @@ describe('the order', () => {
     )
   })
 
+  it('refuses a second tap while a purchase is in flight', async () => {
+    const screen = renderPaywall()
+    await waitFor(() => expect(buyButton(screen)).toBeTruthy())
+    // A purchase that hangs — which is what Apple's sheet looks like from
+    // inside while it is up.
+    let release: (value?: unknown) => void = () => {}
+    ;(Purchases.purchasePackage as jest.Mock).mockImplementationOnce(
+      () => new Promise((resolve) => { release = resolve })
+    )
+
+    const button = buyButton(screen)!
+    await press(button)
+    // The first tap is in flight: the button is dimmed and refused, and a
+    // second tap on it reaches nothing.
+    await waitFor(() => expect(button.props.disabled).toBe(true))
+    const calls = (Purchases.purchasePackage as jest.Mock).mock.calls.length
+    await press(button)
+    expect((Purchases.purchasePackage as jest.Mock).mock.calls.length).toBe(calls)
+
+    // The purchase lands, the guard lifts, the paywall closes.
+    release({})
+    await waitFor(() => expect(goBack).toHaveBeenCalledTimes(1))
+    await waitFor(() => expect(button.props.disabled).toBe(false))
+  })
+
   it('never reports a cancellation to Sentry', async () => {
     const screen = renderPaywall()
     await waitFor(() => expect(buyButton(screen)).toBeTruthy())
