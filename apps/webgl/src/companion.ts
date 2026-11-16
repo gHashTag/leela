@@ -62,6 +62,8 @@ export interface Line {
   readonly plan: number;
   /** When this was written, for a line that is not from now. */
   readonly at?: number;
+  /** A failure note that the next answered ask clears from the thread. */
+  readonly error?: boolean;
   /**
    * How the model got there, when it showed its work.
    *
@@ -303,20 +305,27 @@ export class Companion {
     const answering = answerIn(what, this.language);
     const said = what.trim();
     if (said.length === 0) return;
-    const rests = this.rests;
+    let rests = this.rests;
     if (!rests) {
-      // Not an apology and not a silent drop — the rule the no-model branch
-      // below already keeps, and this branch broke for a year of one day:
-      // words typed before the first six vanished without a sound. Before the
-      // board there is no plan to anchor a line to, so the answer goes where
-      // a refusal's reason goes — the note — in the language of the question.
-      this.note = messageFor(answering, 'companion.beforeTheBoard');
-      return;
+      // Off the board, the question still gets answered: the rules text in
+      // systemFor carries the grounding (plan 0 = not on the board yet), so
+      // a fresh visitor can talk to the companion before the first six.
+      // The beforeTheBoard note stays in the catalogue unused.
+      rests = {
+        plan: 0,
+        title: '',
+        canonChars: 0,
+        language: answering,
+        direction: '',
+        previousPlan: null,
+        journey: 0,
+        model: this.modelName,
+      };
     }
 
     this.lines = [...this.lines, { who: 'player', text: said, source: 'player', plan: rests.plan }];
 
-    if (!this.ask || this.silenced) {
+    if (!this.ask) {
       // Not an apology and not a silent drop: name the plan, which is what
       // `fallbackText` in `@leela/ai` does for exactly this moment.
       this.lines = [
@@ -326,6 +335,8 @@ export class Companion {
           text: messageFor(answering, 'companion.unavailable', { plan: rests.plan }),
           source: 'fallback',
           plan: rests.plan,
+          // Error-marked: cleared from the thread by the next answered ask.
+          error: true,
         },
       ];
       return;
@@ -335,6 +346,9 @@ export class Companion {
     this.note = null;
     try {
       this.streaming = { text: '', thinking: '' };
+      // An answered ask clears the stale failure notes: an 'unavailable'
+      // line that outlived its outage must not sit in the thread forever.
+      this.lines = this.lines.filter((line) => !('error' in line && line.error));
       const answer = (
         await this.ask(said, rests, this.lines, (part) => {
           if (!this.streaming) return;
@@ -380,7 +394,8 @@ export class Companion {
           who: 'companion',
           text: messageFor(answering, 'companion.unavailable', { plan: rests.plan }),
           source: 'fallback',
-          plan: rests.plan,
+          // Error-marked: cleared by the next answered ask.
+          error: true,
         },
       ];
     } finally {
