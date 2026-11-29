@@ -14,13 +14,36 @@
  * this repository does not build.
  */
 
-interface TelegramWebApp {
+export interface TelegramWebApp {
   ready(): void;
   expand(): void;
+  /** Signed launch data; empty outside a real Telegram Mini App launch. */
+  readonly initData?: unknown;
   /** `'light' | 'dark'` when Telegram wrote it; unknown until checked. */
   readonly colorScheme?: unknown;
   /** `#rrggbb` strings when Telegram wrote them; unknown until checked. */
   readonly themeParams?: unknown;
+  openInvoice?(url: string, callback?: (status: string) => void): void;
+}
+
+export type InvoiceStatus = 'paid' | 'cancelled' | 'failed' | 'pending';
+
+/** Open Telegram's native Stars sheet and refuse undocumented outcomes. */
+export function openTelegramInvoice(app: TelegramWebApp | null, url: string): Promise<InvoiceStatus> {
+  return new Promise((resolve, reject) => {
+    if (!app?.openInvoice || !/^https:\/\//.test(url)) {
+      reject(new Error('Telegram invoice checkout is unavailable'));
+      return;
+    }
+    try {
+      app.openInvoice(url, (status) => {
+        if (['paid', 'cancelled', 'failed', 'pending'].includes(status)) resolve(status as InvoiceStatus);
+        else reject(new Error('Telegram returned an unreadable invoice status'));
+      });
+    } catch (error) {
+      reject(error);
+    }
+  });
 }
 
 /**
@@ -146,4 +169,18 @@ export const meetTelegram = (
  */
 export const nameAskOrigin = (page: { __leelaAsk?: string }, origin: unknown): void => {
   if (typeof origin === 'string' && origin !== '') page.__leelaAsk = origin;
+};
+
+/**
+ * Opens a Telegram Stars invoice dialog.
+ * Used for processing paid tier subscriptions in the shared game.
+ */
+export const openTelegramInvoice = (telegram: TelegramWebApp, invoiceUrl: string): Promise<'paid' | 'pending' | 'failed'> => {
+  return (globalThis as { Telegram?: { WebApp?: { checkout?: (url: string) => Promise<string> } } }).Telegram?.WebApp?.checkout
+    ? (globalThis as { Telegram?: { WebApp?: { checkout?: (url: string) => Promise<string> } } }).Telegram?.WebApp?.checkout(invoiceUrl).then(status => {
+        if (status === 'paid') return 'paid';
+        if (status === 'pending') return 'pending';
+        return 'failed';
+      }).catch(() => 'failed')
+    : Promise.resolve('failed');
 };
