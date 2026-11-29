@@ -6,7 +6,8 @@
   "workspaces": [
     "packages/*",
     "apps/*",
-    "services/*"
+    "services/*",
+    "sandbox/*"
   ],
   "scripts": {
     "test": "bun run --filter '*' test",
