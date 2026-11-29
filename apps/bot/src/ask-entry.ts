@@ -88,7 +88,11 @@ function zaiStream(apiKey: string): (ask: { system: string; question: string; ma
         max_tokens: maxTokens,
         temperature: 0.6,
         stream: true,
-        thinking: { type: 'enabled' },
+        // Reasoning models can spend the whole budget on reasoning and end
+        // with an empty content (the defect documented in the vedic tree).
+        // The board renders thinking only if the provider sends it, so a
+        // disabled thinking costs the disclosure but buys an actual answer.
+        chat_template_kwargs: { thinking: false },
       }),
       signal,
     })
