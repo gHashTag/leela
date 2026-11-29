@@ -394,6 +394,7 @@ export class Companion {
           who: 'companion',
           text: messageFor(answering, 'companion.unavailable', { plan: rests.plan }),
           source: 'fallback',
+          plan: rests.plan,
           // Error-marked: cleared by the next answered ask.
           error: true,
         },
