@@ -375,18 +375,6 @@ export const DECLARED = [
     because: 'the globs ESLint is pointed at, which name where to look and excuse nothing',
   },
   {
-    module: 'eslint.config.mjs',
-    name: 'PAYMENT_SENSITIVE',
-    kind: 'vocabulary',
-    because: 'the directories money moves through, which carry stricter lint rules than the rest',
-  },
-  {
-    module: 'eslint.config.mjs',
-    name: 'VALID_CATCH_VERDICTS',
-    kind: 'vocabulary',
-    because: 'the verdicts an empty catch may be excused with, and nothing outside them',
-  },
-  {
     module: 'knip.config.mjs',
     name: 'IGNORED_DEPENDENCIES',
     kind: 'permission',
