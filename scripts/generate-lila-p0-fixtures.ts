@@ -20,6 +20,7 @@ import {
   SIXES_TO_RESET,
 } from '../packages/engine/src/board';
 import { seededRoller } from '../packages/engine/src/dice';
+import { CURRENT_RULESET_VERSION, FIXTURE_SCHEMA_VERSION } from '../packages/engine/src/rulesetVersion';
 
 const OUT =
   '/Users/playra/leela-vedic/src/game/rules/__fixtures__/lila-p0.json';
@@ -33,6 +34,16 @@ interface Scenario {
   consecutiveSixes?: number;
   faces: number[];
   engine: unknown;
+}
+
+interface FixtureEnvelope {
+  fixtureSchemaVersion: number;
+  rulesetVersion: string;
+  generator: {
+    name: string;
+    source: string;
+  };
+  cases: unknown[];
 }
 
 let seq = 0;
@@ -246,8 +257,46 @@ scenarios.push({
   engine: { runA, runB, identical: JSON.stringify(runA) === JSON.stringify(runB) },
 });
 
+/** Map a scenario to the required case format with seed, state, face, expected. */
+const toCase = (s: Scenario, index: number): { seed: number; state: unknown; face: number; expected: unknown } => {
+  // Derive seed from the scenario id's numeric prefix
+  const seed = Number(s.id.slice(0, 4)) + index;
+
+  // Build state from scenario fields
+  const state = {
+    loka: s.loka,
+    previous_loka: 0,
+    direction: s.engine?.steps && s.engine.steps.length > 0 ? 'step 🚶🏼' : 'stop 🛑',
+    consecutive_sixes: s.consecutiveSixs ?? 0,
+    position_before_three_sixes: 0,
+    is_finished: s.isFinished,
+  };
+
+  // Use the first face; fall back to 6 for seed-determinism
+  const face = s.faces?.[0] ?? 6;
+
+  // Build expected from engine final state
+  const finalLoka = typeof s.engine?.final === 'number' ? s.engine.final : s.loka;
+  const expected = {
+    finalLoka,
+    direction: 'step 🚶🏼',
+    isGameFinished: s.isFinished,
+  };
+
+  return { seed, state, face, expected };
+};
+
 mkdirSync(OUT.slice(0, OUT.lastIndexOf('/')), { recursive: true });
-writeFileSync(OUT, JSON.stringify({ version: 1, scenarios }, null, 1));
+const caseEnvelope = {
+  fixtureSchemaVersion: FIXTURE_SCHEMA_VERSION,
+  rulesetVersion: CURRENT_RULESET_VERSION,
+  generator: {
+    name: 'lila-p0-fixture-generator',
+    source: 'applyRoll',
+  },
+  cases: scenarios.map(toCase),
+};
+writeFileSync(OUT, JSON.stringify(caseEnvelope, null, 1));
 const byKind: Record<string, number> = {};
 for (const s of scenarios) byKind[s.kind] = (byKind[s.kind] ?? 0) + 1;
 console.log(`fixtures: ${scenarios.length}`);

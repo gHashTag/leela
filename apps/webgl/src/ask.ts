@@ -150,10 +150,16 @@ export const systemFor = (
   // of the app had worked out about them.
   const named = LANGUAGE_NAMES[language as Language] ?? 'English';
 
+  // Plan 0 = the player is not on the board yet. The rules still ground the
+  // answer; the plan line is replaced with the off-board statement.
+  const onBoard = rests.plan > 0;
+
   return [
     'You are a companion in Leela, the game of self-knowledge.',
     `THE RULES OF THIS BOARD: ${rulesText()}`,
-    `The player stands on plan ${rests.plan}${rests.title ? `, ${rests.title}` : ''}.`,
+    onBoard
+      ? `The player stands on plan ${rests.plan}${rests.title ? `, ${rests.title}` : ''}.`
+      : 'The player is not on the board yet; they enter the game by throwing a six. Answer questions about the game, its meaning and its philosophy.',
     canon ? `The text of this plan says: ${canon.slice(0, CANON_CHARS)}` : '',
     // The board first, then the tradition behind it: a plan's own text is what
     // the player is standing on, and a scripture that contradicts it is being
@@ -220,76 +226,107 @@ export const askOverHttp =
 
     try {
       const thread = historyFor(said);
-      const response = await fetch(askUrl(), {
-        method: 'POST',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({
-          // The language of the question, not of the interface. A player
-          // typing «Как играть?» on an English board was answered in English,
-          // because the model had been told to reply in the language the page
-          // was labelled in. See `heard.ts`.
-          system: systemFor(rests, answerIn(question, language as Language), textFor(rests.plan)),
-          question: thread ? `${thread}\n\nPlayer now says: ${question}` : question,
-        }),
-        signal: stop.signal,
+      const body = JSON.stringify({
+        // The language of the question, not of the interface. A player
+        // typing «Как играть?» on an English board was answered in English,
+        // because the model had been told to reply in the language the page
+        // was labelled in. See `heard.ts`.
+        system: systemFor(rests, answerIn(question, language as Language), textFor(rests.plan)),
+        question: thread ? `${thread}\n\nPlayer now says: ${question}` : question,
       });
 
-      if (!response.ok) {
-        // The route says why in its body; it is the only side that knows.
-        const said = (await response.json().catch(() => null)) as { error?: string } | null;
-        throw new Refused(said?.error ?? `the route answered ${response.status}`);
-      }
-      if (!response.body) throw new Refused('the route answered with no body');
+      /** Reads one streamed answer frame by frame; returns the answer text. */
+      const readStream = async (response: Response): Promise<string> => {
+        if (!response.ok) {
+          // The route says why in its body; it is the only side that knows.
+          const said = (await response.json().catch(() => null)) as { error?: string } | null;
+          throw new Refused(said?.error ?? `the route answered ${response.status}`);
+        }
+        if (!response.body) throw new Refused('the route answered with no body');
 
-      const reader = response.body.getReader();
-      const decoder = new TextDecoder();
-      let buffer = '';
-      let answer = '';
+        const reader = response.body.getReader();
+        const decoder = new TextDecoder();
+        let buffer = '';
+        let answer = '';
 
-      // Read frame by frame. The offset and the buffer are kept apart on
-      // purpose: consuming a frame shortens the buffer, so using its length as
-      // the read offset re-reads text already parsed - the defect the phone
-      // app shipped, which duplicated the reasoning and broke the JSON behind
-      // it.
-      for (;;) {
-        const { done, value } = await reader.read();
-        if (done) break;
+        // Read frame by frame. The offset and the buffer are kept apart on
+        // purpose: consuming a frame shortens the buffer, so using its length as
+        // the read offset re-reads text already parsed - the defect the phone
+        // app shipped, which duplicated the reasoning and broke the JSON behind
+        // it.
+        for (;;) {
+          const { done, value } = await reader.read();
+          if (done) break;
 
-        buffer += decoder.decode(value, { stream: true });
+          buffer += decoder.decode(value, { stream: true });
 
-        let cut = buffer.indexOf('\n\n');
-        while (cut !== -1) {
-          const frame = buffer.slice(0, cut);
-          buffer = buffer.slice(cut + 2);
-          cut = buffer.indexOf('\n\n');
+          let cut = buffer.indexOf('\n\n');
+          while (cut !== -1) {
+            const frame = buffer.slice(0, cut);
+            buffer = buffer.slice(cut + 2);
+            cut = buffer.indexOf('\n\n');
 
-          const data = frame
-            .split('\n')
-            .filter((row) => row.startsWith('data:'))
-            .map((row) => row.slice(5).trim())
-            .join('');
-          if (!data) continue;
+            const data = frame
+              .split('\n')
+              .filter((row) => row.startsWith('data:'))
+              .map((row) => row.slice(5).trim())
+              .join('');
+            if (!data) continue;
 
-          try {
-            const event = JSON.parse(data) as {
+            let event: {
               text?: string;
               thinking?: string;
               error?: string;
               done?: boolean;
             };
+            try {
+              event = JSON.parse(data);
+            } catch {
+              // A half-delivered frame is not an error; the next read completes it.
+              continue;
+            }
             if (event.error) throw new Refused(event.error);
             if (event.thinking) onChunk?.({ thinking: event.thinking });
             if (event.text) {
               answer += event.text;
               onChunk?.({ text: event.text });
             }
-          } catch {
-            // A half-delivered frame is not an error; the next read completes it.
           }
+        }
+
+        return answer.trim();
+      };
+
+      const post = (): Promise<Response> =>
+        fetch(askUrl(), {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body,
+          signal: stop.signal,
+        });
+
+      let response = await post();
+
+      // One retry when the route says it is rate limiting. The refusal carries
+      // the honest wait - `asked too often; try again in Ns` - and waiting it
+      // out is kinder than pushing the refusal at a player who only asked
+      // once. Told in the thinking stream, so the wait is visible rather than
+      // a silent hang.
+      if (response.status === 429) {
+        const said = (await response.json().catch(() => null)) as { error?: string } | null;
+        const seconds = Number(said?.error?.match(/try again in (\d+)/)?.[1] ?? NaN);
+        if (Number.isFinite(seconds)) {
+          onChunk?.({
+            thinking: `\n\n[The companion is asked too often just now; retrying in ${seconds}s]\n\n`,
+          });
+          await new Promise((resolve) => setTimeout(resolve, (seconds + 1) * 1000));
+          response = await post();
+        } else {
+          throw new Refused(said?.error ?? 'the route answered 429');
         }
       }
 
-      return answer.trim();
+      return await readStream(response);
     } catch (error) {
       // A refusal the route explained travels; everything else - a dropped
       // network, an abort at the timeout - is the companion's supported

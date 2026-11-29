@@ -198,6 +198,101 @@ describe('a route that explains itself', () => {
       },
     );
   });
+
+  it('carries an error the route streamed mid-answer, rather than swallowing it', async () => {
+    // The shape of the second defeat of the same note: the catch around frame
+    // parsing existed for half-delivered frames, and it also caught the Refused
+    // thrown for a streamed `error` event - so a route that explained itself in
+    // the stream was reported as *the model answered with nothing*, the exact
+    // blame this file's first defect was fixed not to place.
+    const frames = [
+      'data: {"text":"partial"}\n\n',
+      'data: {"error":"upstream rate limited"}\n\n',
+    ].join('');
+    await withFetch(
+      async () =>
+        new Response(frames, {
+          status: 200,
+          headers: { 'content-type': 'text/event-stream' },
+        }),
+      async () => {
+        await expect(
+          askOverHttp('en', textFor)('anything', rests, []),
+        ).rejects.toThrow('upstream rate limited');
+      },
+    );
+  });
+
+  it('completes a frame split across reads without calling it an error', async () => {
+    // The case the swallowing catch existed for: the same bytes, delivered in
+    // two reads, must parse and answer - the fix must not break this.
+    const whole = 'data: {"text":"whole answer"}\n\n';
+    let reads = 0;
+    const encoder = new TextEncoder();
+    const stream = new ReadableStream<Uint8Array>({
+      pull(controller) {
+        reads += 1;
+        if (reads === 1) {
+          controller.enqueue(encoder.encode(whole.slice(0, 10)));
+        } else {
+          controller.enqueue(encoder.encode(whole.slice(10)));
+          controller.close();
+        }
+      },
+    });
+    await withFetch(
+      async () => new Response(stream, { status: 200, headers: { 'content-type': 'text/event-stream' } }),
+      async () => {
+        await expect(askOverHttp('en', textFor)('anything', rests, [])).resolves.toBe('whole answer');
+      },
+    );
+  });
+
+  it('waits out a rate limit and asks again, once', async () => {
+    // The route answers 429 *try again in Ns*; the ask waits that out and
+    // posts again rather than handing the player a refusal for asking once.
+    // The second call answers, so the ask resolves - and exactly two calls
+    // went out: one retry, not infinite patience.
+    let calls = 0;
+    await withFetch(
+      async () => {
+        calls += 1;
+        if (calls === 1) {
+          return new Response(JSON.stringify({ error: 'asked too often; try again in 1s' }), {
+            status: 429,
+            headers: { 'content-type': 'application/json' },
+          });
+        }
+        return new Response('data: {"text":"the second answer"}\n\n', {
+          status: 200,
+          headers: { 'content-type': 'text/event-stream' },
+        });
+      },
+      async () => {
+        await expect(askOverHttp('en', textFor)('anything', rests, [])).resolves.toBe('the second answer');
+        expect(calls).toBe(2);
+      },
+    );
+  });
+
+  it('refuses honestly when the retry is refused too', async () => {
+    // A second 429 travels to the player with the route's own words, so the
+    // fallback can say when to come back rather than blame the model.
+    let calls = 0;
+    await withFetch(
+      async () => {
+        calls += 1;
+        return new Response(JSON.stringify({ error: 'asked too often; try again in 1s' }), {
+          status: 429,
+          headers: { 'content-type': 'application/json' },
+        });
+      },
+      async () => {
+        await expect(askOverHttp('en', textFor)('anything', rests, [])).rejects.toThrow('try again in 1s');
+        expect(calls).toBe(2);
+      },
+    );
+  });
 });
 
 describe('what the companion is told to rest on', () => {
