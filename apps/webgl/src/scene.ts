@@ -4,6 +4,7 @@ import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment
 import { ARROWS, SNAKES, WIN_LOKA } from '@leela/engine';
 
 import { gridFor, paintLabels, patchFor, tileFor } from './atlas';
+import { Burst } from './burst';
 import type { Deity } from './deities';
 import { animationClock, frames, type Clock, type Frames } from './frames';
 import {
@@ -199,6 +200,14 @@ export interface Board {
    * not throw on.
    */
   token(seatId: string): THREE.Object3D | null;
+  /**
+   * Throws a short particle burst at a seat's piece — the win celebration.
+   *
+   * Non-blocking: it draws through the frame loop for at most
+   * `MOTION.particles.decayMs`, then clears itself. Null-safe like `token`.
+   * Reduced motion is the caller's decision; this always animates when asked.
+   */
+  celebrate(seatId: string): void;
   /** Highlights a plan, and the jump it is an end of; null clears. */
   focus(plan: number | null): void;
   /**
@@ -1325,8 +1334,15 @@ export const createBoard = (
   controls.rotateSpeed = 0.6;
   controls.zoomSpeed = 0.7;
 
+  // The win burst. The dots, the fade and the lifetime live in `burst`, on
+  // top of the numbers in `motion`; the board only wires it into the frame
+  // loop, which has to keep drawing while the celebration is alive.
+  const burst = new Burst();
+  scene.add(burst.points);
+
   const clockFrames: Frames = frames(() => {
     const moving = controls.update();
+    const celebrating = burst.advance();
 
     /**
      * Turn the emblem to face whoever is looking.
@@ -1346,7 +1362,9 @@ export const createBoard = (
     }
 
     renderer.render(scene, camera);
-    return moving;
+    // The loop only runs while something is moving. A burst is something
+    // moving: without this the celebration would draw one frame and freeze.
+    return moving || celebrating;
   }, clock);
 
   // The listener only asks for a frame. It must never draw one, and it must
@@ -1364,6 +1382,16 @@ export const createBoard = (
     renderer,
     token: (seatId) => tokens.get(seatId)?.group ?? null,
     draw: clockFrames.draw,
+
+    celebrate(seatId) {
+      // A seat that is not at this table still gets a celebration: the win
+      // square is where the piece should be, and a missing token must not
+      // throw in the middle of a won game.
+      const group = tokens.get(seatId)?.group ?? null;
+      const origin = group ? group.position : planPosition(WIN_LOKA);
+      burst.fire({ x: origin.x, y: origin.y + 0.18, z: origin.z });
+      clockFrames.draw();
+    },
 
     focus(plan) {
       for (const material of lit) material.emissiveIntensity = 0;
@@ -1429,6 +1457,7 @@ export const createBoard = (
     },
 
     dispose() {
+      burst.dispose();
       clockFrames.stop();
       room.dispose();
       pmrem.dispose();

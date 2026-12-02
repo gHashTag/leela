@@ -20,6 +20,7 @@ import { Companion, type Line, type Rests } from './companion';
 import { DEFAULT_DEITY, DEITIES, deityFor, deityForSeat, seatsOf } from './deities';
 import { standingFor, toneOf, turnPassed } from './hud';
 import { fanOffset, hopPoint, planPosition } from './layout';
+import { easingFor, mayAnimate, msFor, peakFor, TOKEN_SCALE } from './motion';
 import { browserStore, finishedTable, read, write, type KeptSeat } from './kept';
 import { ENTITLEMENT_CHANGED, askToSubscribe, entitled, hostOf } from './hosted';
 import { pathOf } from './path';
@@ -97,13 +98,16 @@ import {
  */
 
 /**
- * How long the piece takes to cross one square.
+ * How long the piece takes to cross one square — per hop kind, in `motion.ts`.
  *
  * 420 made a six take two and a half seconds — every step legible and the whole
  * throw sluggish. The steps are the point (`walk` reports each one, and a
  * reader who asked for no motion still gets them), so this is not zero; it is
- * as short as a step can be and still be seen.
+ * as short as a step can be and still be seen. The owner approved 120 per
+ * step hop, 300 for a snake, 350 for an arrow or the win arc, 180 for a put —
+ * `msFor` carries the registry and `walk` reads it.
  */
+
 // --- the hosts --------------------------------------------------------------
 
 // First, before anything could ask or paint: the build's word on where the
@@ -233,8 +237,6 @@ void myGame({ initData: launch, fetch: (...args) => fetch(...args) }).then((mine
   sayAboutTheChat('app.chatAdopted', { plan: state.loka });
 });
 
-
-const HOP_MS = 260;
 
 /**
  * How high the token's anchor sits above the web.
@@ -1541,6 +1543,135 @@ const settle = (): void => {
 };
 
 /**
+ * A refused throw: the piece shakes its head and stays.
+ *
+ * Overshoot past 72 and a non-six while waiting both land as `stop 🛑`, which
+ * `hopsFor` turns into a `stay` hop — nothing to walk, so nothing to see, and a
+ * dead-looking tap. The shake says the throw was *answered*, and its home
+ * position is captured and restored so a cancelled frame cannot leave the piece
+ * a pixel off its square.
+ */
+const bump = (mover: string): void => {
+  const token = board?.token(mover);
+  if (!token || reducedMotion.matches) return;
+  const home = token.position.clone();
+  const duration = msFor('overshot');
+  const started = performance.now();
+  let done = false;
+  const settleBump = (): void => {
+    if (done) return;
+    done = true;
+    clearTimeout(backstop);
+    token.position.copy(home);
+    board?.draw();
+  };
+  const backstop = setTimeout(settleBump, duration * 4);
+  const frame = (now: number): void => {
+    if (done) return;
+    const t = Math.min(1, (now - started) / duration);
+    token.position.set(home.x + Math.sin(t * Math.PI * 3) * 0.1 * (1 - t), home.y, home.z);
+    board?.draw();
+    if (t < 1) requestAnimationFrame(frame);
+    else settleBump();
+  };
+  requestAnimationFrame(frame);
+};
+
+/**
+ * Three sixes: the piece swells once and settles, saying *reset* without
+ * moving — the engine has already put the square back, and teleporting the
+ * piece somewhere it can see it already is is not information.
+ */
+const flashReset = (mover: string): void => {
+  const token = board?.token(mover);
+  if (!token || reducedMotion.matches) return;
+  const duration = msFor('reset');
+  const started = performance.now();
+  let done = false;
+  const settleFlash = (): void => {
+    if (done) return;
+    done = true;
+    clearTimeout(backstop);
+    token.scale.setScalar(TOKEN_SCALE);
+    board?.draw();
+  };
+  const backstop = setTimeout(settleFlash, duration * 4);
+  const frame = (now: number): void => {
+    if (done) return;
+    const t = Math.min(1, (now - started) / duration);
+    token.scale.setScalar(TOKEN_SCALE * (1 + Math.sin(Math.PI * t) * 0.15));
+    board?.draw();
+    if (t < 1) requestAnimationFrame(frame);
+    else settleFlash();
+  };
+  requestAnimationFrame(frame);
+};
+
+/**
+ * A put that changed nothing: the piece bobs once.
+ *
+ * The rare third case of a stay — neither refused nor reset — still deserves a
+ * sign the throw landed. Vertical only, so it cannot drift off its square.
+ */
+const nudge = (mover: string): void => {
+  const token = board?.token(mover);
+  if (!token || reducedMotion.matches) return;
+  const baseY = token.position.y;
+  const duration = msFor('stay');
+  const started = performance.now();
+  let done = false;
+  const settleNudge = (): void => {
+    if (done) return;
+    done = true;
+    clearTimeout(backstop);
+    token.position.y = baseY;
+    board?.draw();
+  };
+  const backstop = setTimeout(settleNudge, duration * 4);
+  const frame = (now: number): void => {
+    if (done) return;
+    const t = Math.min(1, (now - started) / duration);
+    token.position.y = baseY + Math.sin(Math.PI * t) * 0.08;
+    board?.draw();
+    if (t < 1) requestAnimationFrame(frame);
+    else settleNudge();
+  };
+  requestAnimationFrame(frame);
+};
+
+/**
+ * Entering the game: the piece pops as it lands on 6.
+ *
+ * The first throw of a game walks 68 → 6 like any step, but it is the moment
+ * the table changes — a seat that was scenery becomes a player. The pop marks
+ * the landing without moving the piece again; scale only, so it cannot drift.
+ */
+const pop = (mover: string): void => {
+  const token = board?.token(mover);
+  if (!token || reducedMotion.matches) return;
+  const duration = msFor('enter');
+  const started = performance.now();
+  let done = false;
+  const settlePop = (): void => {
+    if (done) return;
+    done = true;
+    clearTimeout(backstop);
+    token.scale.setScalar(TOKEN_SCALE);
+    board?.draw();
+  };
+  const backstop = setTimeout(settlePop, duration * 4);
+  const frame = (now: number): void => {
+    if (done) return;
+    const t = Math.min(1, (now - started) / duration);
+    token.scale.setScalar(TOKEN_SCALE * (1 + Math.sin(Math.PI * t) * 0.12));
+    board?.draw();
+    if (t < 1) requestAnimationFrame(frame);
+    else settlePop();
+  };
+  requestAnimationFrame(frame);
+};
+
+/**
  * Walks one hop, resolving when the piece has landed.
  *
  * Takes whose piece: at a table the token that moves is the one belonging to
@@ -1558,6 +1689,18 @@ const walk = (hop: Hop, mover: string): Promise<void> => {
     return Promise.resolve();
   }
 
+  // Per-kind motion, read off the registry: how long, which easing, how high
+  // the arc. A snake slides in slow, an arrow springs out fast, and a step
+  // stays short — without a second code path for any of them.
+  const duration = msFor(hop.kind);
+  const ease = easingFor(hop.kind);
+  const peak = peakFor(hop.kind);
+  const token = board?.token(mover);
+  // The mover leans into the travel — slightly larger while it moves — and
+  // lands back at its resting size in `land`, on every path including the
+  // backstop, so a cancelled frame cannot leave a swollen piece behind.
+  token?.scale.setScalar(TOKEN_SCALE * 1.08);
+
   return new Promise((resolve) => {
     const started = performance.now();
     let done = false;
@@ -1566,7 +1709,8 @@ const walk = (hop: Hop, mover: string): Promise<void> => {
       if (done) return;
       done = true;
       clearTimeout(backstop);
-      board?.token(mover)?.position.set(to.x, PIECE_LIFT, to.z);
+      token?.position.set(to.x, PIECE_LIFT, to.z);
+      token?.scale.setScalar(TOKEN_SCALE);
       board?.draw();
       resolve();
     };
@@ -1585,13 +1729,15 @@ const walk = (hop: Hop, mover: string): Promise<void> => {
      * turn finishes either way. The piece is put on its square rather than left
      * wherever the last frame left it.
      */
-    const backstop = setTimeout(land, HOP_MS * 4);
+    // The backstop scales with the hop it guards: a 120 ms step is caught
+    // after half a second, a 350 ms arrow after 1.4 s.
+    const backstop = setTimeout(land, duration * 4);
 
     const frame = (now: number): void => {
       if (done) return;
-      const t = Math.min(1, (now - started) / HOP_MS);
-      const point = hopPoint(from, to, t);
-      board?.token(mover)?.position.set(point.x, point.y + PIECE_LIFT, point.z);
+      const t = Math.min(1, (now - started) / duration);
+      const point = hopPoint(from, to, ease(t), peak);
+      token?.position.set(point.x, point.y + PIECE_LIFT, point.z);
       board?.draw();
       if (t < 1) requestAnimationFrame(frame);
       else land();
@@ -1612,7 +1758,19 @@ let busy = false;
  */
 const sayNext = (turn: Thrown): void => {
   const passed = turnPassed(language, turn.seatId, seat().id, seatAt());
-  if (passed !== null) el.say.textContent = `${el.say.textContent} · ${passed}`;
+  if (passed !== null) {
+    el.say.textContent = `${el.say.textContent} · ${passed}`;
+    // TURN_SWITCH, per the registry: a short cross-fade so a change of
+    // hands is seen, not just read. Transform and opacity only, so no
+    // layout is touched mid-turn; reduced motion keeps the instant swap
+    // the row names as its fallback.
+    if (mayAnimate(reducedMotion.matches)) {
+      el.say.animate(
+        [{ opacity: 0, transform: 'translateY(4px)' }, { opacity: 1, transform: 'none' }],
+        { duration: msFor('turn'), easing: 'ease-out' },
+      );
+    }
+  }
 };
 
 const takeTurn = async (): Promise<void> => {
@@ -1672,7 +1830,21 @@ const takeTurn = async (): Promise<void> => {
   }
   board?.focus(null);
 
+  // A throw that does not walk still has to be seen to be answered. The
+  // gestures are chosen off the event the engine produced — never off the DOM,
+  // never off a guess — and play while the instant `stay` walk resolves.
+  if (turn.hops.every((hop) => hop.kind === 'stay')) {
+    if (turn.event.isThreeSixesReset) flashReset(mover);
+    else if (turn.event.direction.startsWith('stop')) bump(mover);
+    else nudge(mover);
+  }
+
   for (const hop of turn.hops) await walk(hop, mover);
+
+  // Entering is a walk like any other, so it needs its own mark: the piece has
+  // just become a player's. The engine says so — `isGameStart` is set on the
+  // throw that leaves 68 — so the sign is read off the event, not guessed.
+  if (turn.event.isGameStart) pop(mover);
 
   // Entering, winning and leaving all change *which* tokens belong on the board,
   // not just where one of them is — so the table is re-placed once the walk is
@@ -1713,6 +1885,11 @@ const takeTurn = async (): Promise<void> => {
     // they are ready rather than resetting the board underneath them.
     el.say.textContent = messageFor(language, 'app.won');
     el.say.dataset.tone = 'win';
+    // The burst goes before the table is reseated: `seatTable` rebuilds every
+    // token, so a burst aimed at a token that no longer exists would hang in
+    // the air over the wrong square. Reduced motion keeps the words and the
+    // gold tone, and gets no particles.
+    if (!reducedMotion.matches) board?.celebrate(mover);
     if (turn.tableOver) {
       // Everybody has finished, so a fresh table is what the die is for next.
       // This used to run on `won` alone: at a table of three, the first player
